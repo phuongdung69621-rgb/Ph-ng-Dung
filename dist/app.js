@@ -273,11 +273,11 @@ const renewalPanel=p=>{
  const exp=expires().filter(x=>x.p===p);if(!exp.length)return ''
  return '<section class="card pad">'+head('Hợp đồng sắp hết hạn')+exp.map(({c,i})=>'<div class="between wrap">'+link(esc(c.no),'contractView:'+p.id+':'+i)+tag('Còn '+delta(c.end)+' ngày','warn')+'</div><div class="tiny" style="margin-top:6px">Hết hạn '+date(c.end)+' · '+esc(c.title)+'</div>').join('')+'</section>'
 }
-const toReview=()=>visibleDeals().filter(o=>o.review).length+db.partners.filter(p=>p.status===draft&&!p.reason&&approverOf(p)===actor()).length+db.requests.filter(r=>r.status===pending).length
+const toReview=()=>db.partners.filter(p=>p.status===draft&&!p.reason&&approverOf(p)===actor()).length+db.requests.filter(r=>r.status===pending).length
 let route,part,tab,extra,period='year',q='',statusFilter='',taskFilter='Mở',contractFilter='',logFilter='',favOnly=false,gridLevel='partner',gridMonth=dp.end,unitFilter=-1,channelFilter=-1,hotelIndex=0,hotelPeriod='MTD',hotelMonth=11
 let filterName='all',typeFilter='',salesFilter='',pageNo=1,pageSize=10,wideTable=false
-const navs=[['home','Tổng quan','LayoutDashboard'],['list','Đối tác','UsersRound'],['contacts','Đầu mối liên hệ','ContactRound'],['interactions','Nhật ký tương tác','NotebookPen'],['opportunities','Cơ hội','BriefcaseBusiness'],['tasks','Việc & nhắc việc','ListTodo'],['contracts','Hợp đồng','ScrollText'],['requests','Phối hợp','Handshake'],['approval','Chờ phê duyệt','ClipboardCheck'],['reports','Dashboard Actual/KPI','ChartNoAxesCombined'],['targets','KPI & Budget','Target'],['hotels','Hospitality','Hotel'],['catalog','Danh mục dùng chung','Settings2']]
-const iconsRail=['#64748b','#2f7fee','#167eac','#8b5cf6','#16a790','#f29e24','#b155b8','#0ea5e9','#e85d78','#34a4a4','#6574b4','#4d90af','#679164']
+const navs=[['home','Tổng quan','LayoutDashboard'],['contacts','Đầu mối liên hệ','ContactRound'],['list','Đối tác','UsersRound'],['requests','Phối hợp','Handshake'],['approval','Chờ phê duyệt','ClipboardCheck'],['interactions','Nhật ký tương tác','NotebookPen'],['opportunities','Cơ hội','BriefcaseBusiness'],['contracts','Hợp đồng','ScrollText'],['tasks','Việc & nhắc việc','ListTodo'],['reports','Dashboard Actual/KPI','ChartNoAxesCombined'],['targets','KPI & Budget','Target'],['hotels','Hospitality','Hotel'],['catalog','Danh mục dùng chung','Settings2']]
+const iconsRail=['#64748b','#167eac','#2f7fee','#0ea5e9','#e85d78','#8b5cf6','#16a790','#b155b8','#f29e24','#34a4a4','#6574b4','#4d90af','#679164']
 function go(path){close();if(location.hash.slice(1)===path){render()}else location.hash=path}
 function navigate(){taskFilter='Mở';contractFilter='';logFilter='';period='year';close();render();$('#main').scrollTop=0}
 function render(){
@@ -295,7 +295,7 @@ function render(){
  const counts={opportunities:visibleDeals().filter(dealOpen).length,list:db.partners.length,tasks:taskRows().filter(r=>!r.t.done).length,contracts:contractRows().length,approval:toReview(),requests:db.requests.filter(r=>r.status===pending).length}
  $('#rail').innerHTML=shown.map(([k,n,ic])=>`<button class="rt ${current===k?'on':''}" style="background:${iconsRail[navs.findIndex(z=>z[0]===k)]}" aria-label="Mở ${n}" title="${n}" data-go="nav:${k}">${I(ic,19)}</button>`).join('')
  const menu=key=>{const [k,n,ic]=navs.find(x=>x[0]===key);return `<button class="mi ${current===k?'on':''}" data-go="nav:${k}"><span class="mic">${I(ic,18)}</span>${n}${counts[k]?'<span class="cnt">'+counts[k]+'</span>':''}</button>`}
- $('.side-top').innerHTML=`<div class="navsec">Quản lý đối tác</div>${menu('list')+menu('contacts')+menu('home')+menu('requests')}<div class="navsec">Hoạt động kinh doanh</div>${menu('opportunities')+menu('interactions')+menu('contracts')+menu('tasks')+(mgr?menu('approval'):'')}${REPORTS_ON?'<div class="navsec">Báo cáo kinh doanh</div>'+menu('reports')+menu('targets')+menu('hotels'):''}<div class="navsec">Hệ thống</div>${menu('catalog')}`
+ $('.side-top').innerHTML=`<div class="navsec">Quản lý đối tác</div>${menu('home')+menu('contacts')+menu('list')+menu('requests')+(mgr?menu('approval'):'')+menu('interactions')}<div class="navsec">Hoạt động kinh doanh</div>${menu('opportunities')+menu('contracts')+menu('tasks')}${REPORTS_ON?'<div class="navsec">Báo cáo kinh doanh</div>'+menu('reports')+menu('targets')+menu('hotels'):''}<div class="navsec">Hệ thống</div>${menu('catalog')}`
  $('.side-bot').innerHTML=btn('Hướng dẫn demo','help','CircleHelp','mi')+`<button class="mi rolebtn" data-go="roles">${ava(actor())}<span class="grow"><b>${actor()}</b><small>${mgr?'Quản lý':'Sale phụ trách'} · Đổi vai</small></span>${I('ChevronDown',15)}</button>`
  const main=$('#main'),isPartner=route==='partner',list=current==='list'
  main.className='main '+(list?'partners':route==='reports'?'report-page':'internal')
@@ -487,11 +487,7 @@ const scopeMap={info:'Xem thông tin',contacts:'Xem đầu mối',logs:'Xem nh�
 function requestsPage(){
  return pageHead('Đề nghị phối hợp','Theo dõi quyền truy cập hồ sơ của đơn vị khác.',btn('Tìm đối tác','search','Search','btn primary'))+`<div class="card">${table(['Đối tác','Mục đích','Phạm vi','Ngày gửi','Trạng thái'],db.requests.map(r=>`<tr><td>${partnerLink(get(r.pid))}</td><td>${esc(r.purpose)}</td><td>${r.scope.map(k=>scopeMap[k]).join(', ')}</td><td>${date(r.at)}</td><td>${tag(r.status,r.status==='Đã duyệt'?'good':r.status===pending?'warn':'bad')}<div class="tiny">${esc(r.reason)}</div></td></tr>`).join(''))}</div>`
 }
-function approvals(){
- const ps=db.partners.filter(p=>p.status===draft&&!p.reason&&approverOf(p)===actor()),rq=db.requests.filter(r=>r.status===pending)
- return pageHead('Phê duyệt','Hồ sơ đối tác mới do quản lý trực tiếp của người gửi duyệt. Đề nghị phối hợp do Quản lý cấp quyền.')+`<div class="col">${dealReviews()}<section class="card pad">${head('Hồ sơ mới '+cnt(ps.length))}${ps.map(p=>`<div class="between wrap simpleline"><div>${partnerLink(p)}<p class="tiny">${p.code} · gửi bởi ${esc(p.submittedBy||p.owner)} · chờ ${waitingTime(p.submittedAt)}</p></div>${btn('Xem xét','review:'+p.id,'ClipboardCheck')}</div>`).join('')||empty('Không còn hồ sơ chờ duyệt.')}</section>
- <section class="card pad">${head('Yêu cầu phối hợp '+cnt(rq.length))}${rq.map(r=>`<div class="between wrap simpleline"><div class="grow">${partnerLink(get(r.pid))}<p>${esc(r.purpose)}</p><small>${esc(r.by)} · ${date(r.at)}</small></div>${btn('Xem xét','permit:'+db.requests.indexOf(r),'ClipboardCheck')}</div>`).join('')||empty('Không còn đề nghị chờ duyệt.')}</section></div>`
-}
+function approvals(){return secApprovals()}
 
 
 let handler=null
@@ -710,7 +706,7 @@ function contractForm(p,i,deal=''){
  if(linked.buoc==='S5'){linked.review='';linked.returned=''}
  dealTrail(linked,'Ghi nhận hợp đồng đã duyệt ngoài CRM · '+f.no,{file:f.file})
  }
- if(f.opp&&linked?.flow==='partner'&&linked.buoc==='H8')dealTrail(linked,'Văn kiện số hóa · '+f.no,{file:f.file})
+ if(f.opp&&linked?.flow==='partner'&&linked.buoc==='H5')dealTrail(linked,'Văn kiện số hóa · '+f.no,{file:f.file})
  newLog(r,old?'Ghi nhận tái ký':'Ghi nhận văn kiện',f.no+' · '+f.title,5);r.logs[0].opp=f.opp;r.tasks.push({title:'Theo dõi nghĩa vụ văn kiện '+f.no,due:f.start+'T17:00',opp:f.opp,origin:'Văn kiện',owner:r.owner})
  done('Đã lưu văn kiện','partner/'+r.id+'/contracts')
  })
@@ -725,7 +721,7 @@ function contractView(p,i){
  const c=p.contracts[i],paid=c.payments.reduce((a,b)=>a+Number(b.paid),0)
  drawer('Chi tiết văn kiện',selectedPartner(p)+`<div class="wide col"><h3>${esc(c.title)}</h3>${info([['Số văn kiện',c.no],['Trạng thái',tag(contractStatus(c),c.closed?'bad':'wait'),true],['Ngày ký',date(c.signed)],['Phụ trách',p.owner],['Ngày hiệu lực',date(c.start)],['Hết hạn',date(c.end)],['Giá trị',c.value?num(c.value)+' đ':'—'],['Đã thanh toán',num(paid)+' đ'],['Văn kiện gốc',c.parent],['Bản tái ký',c.renewed],['Bản lưu',c.file?safeUrl(c.file):'Chưa gắn link',true],['Nhắc hạn',date(new Date(Date.parse(c.end)-60*864e5).toISOString())]])}
  <p class="small break">${esc(c.commit)}</p>${c.closed?help('Đã chấm dứt · '+esc(c.closed)):''}
- ${contractPayBlock(p,i)}
+ ${contractHandoverBlock(p,i)}${contractPayBlock(p,i)}
  <div class="row wrap">${(!c.closed&&!c.renewed?btn('Chấm dứt','endContract:'+p.id+':'+i,'','link red'):'')}</div></div>`,'',null,
  (c.kind==='Hợp đồng'&&!c.closed&&!c.renewed?btn('Ghi nhận tái ký','contract:'+p.id+':'+i,'FilePlus2','btn primary'):''))
 }
@@ -833,7 +829,7 @@ function roles(){
 }
 function guide(){
  drawer('Hướng dẫn demo',help('Dữ liệu minh họa. Dùng Cấu hình để thử ngưỡng im lặng, quá hạn và đếm thời gian. Thay đổi chỉ lưu trong trình duyệt. Email chỉ mô phỏng trong Hộp thư email, không gửi thật.')+[
- ['Theo dõi cơ hội','Chọn cơ hội trong hồ sơ 360° hoặc mở danh sách chung. Chọn Hợp tác (10 bước) hoặc Báo giá đoàn (7 bước). Chuyển bước theo điều kiện, lùi bước kèm lý do hoặc dừng từng cơ hội. Đổi sang Quản lý để mô phỏng duyệt chiết khấu hoặc pháp chế.','nav:opportunities'],
+ ['Theo dõi cơ hội','Chọn cơ hội trong hồ sơ 360° hoặc mở danh sách chung. Quy trình hợp tác 7 bước: chuyển bước theo điều kiện, lùi bước kèm lý do, dừng theo đuổi hoặc đổi trạng thái. Ký kết và Vận hành tự chuyển theo thông tin hợp đồng.','nav:opportunities'],
  ['Ghi nhận chăm sóc','Chọn Ghi nhận tương tác, nhập kết quả và hẹn tiếp để tạo việc. Chuyến thăm nằm trong nhật ký.','nav:partner/0'],
  ['Tạo hồ sơ','Thử nhập tên KKday hoặc MST 0315627791, quốc gia Đài Loan để kiểm tra trùng. Với đối tác mới, bấm Gửi duyệt rồi đổi vai Quản lý (quản lý trực tiếp) để thấy push, email và duyệt.','new'],
  ['Phối hợp liên đơn vị','Mở Klook bằng vai Sale và đề nghị phối hợp. Chuyển vai Quản lý để chọn phạm vi cấp quyền.','nav:partner/1'],

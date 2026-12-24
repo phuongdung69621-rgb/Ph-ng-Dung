@@ -3,7 +3,7 @@ const dealStages=crmDeals.STAGES.map((s,i)=>({...s,t:s.m==='SX'?'Dừng theo đu
 const stageOf=k=>[...dealStages,...partnershipStages].find(s=>s.m===k)||dealStages[0],stIdx=k=>k.startsWith("H")?partnershipStages.findIndex(s=>s.m===k):dealStages.findIndex(s=>s.m===k)
 const dealPartner=o=>get(o.pid),dealOpen=o=>!o.closed&&o.buoc!=='SX'
 const dealVisible=o=>!!dealPartner(o)&&owned(dealPartner(o))&&dealPartner(o).status!==draft&&!['Chờ duyệt','Cần bổ sung'].includes(dealPartner(o).status)
-const visibleDeals=(p=null)=>db.opps.filter(o=>(!p||p.id===o.pid)&&dealVisible(o))
+const visibleDeals=(p=null)=>db.opps.filter(o=>(!p||p.id===o.pid)&&dealVisible(o)&&(SALE_FLOW_ON||o.flow==='partner'))
 const canDeal=o=>dealOpen(o)&&canWork(dealPartner(o))&&dealPartner(o).status===active
 const byDeal=id=>visibleDeals().find(x=>x.id===id)
 const dealMoney=a=>num(a)+' đ',dealSum=(list,weighted=false)=>list.reduce((n,o)=>n+(weighted?Math.round(o.gt*stageOf(o.buoc).prob/100):o.gt),0)
@@ -11,7 +11,7 @@ const destName=ma=>original.DVTV.find(x=>x.ma===ma)?.ten||ma
 const dealTypes=['Mới','Tái ký','Mở rộng']
 const dealStageLabel=o=>o.closed?'Hoàn tất':stageOf(o.buoc).t
 const stageBadge=o=>`<span class="op-pill" style="--st:${stageOf(o.buoc).color}">${dealStageLabel(o)}</span>`
-const dealStatus=o=>!dealOpen(o)?(o.closed?'Hoàn tất':'Dừng theo đuổi'):o.review?pending:o.returned?'Trả lại bổ sung':o.buoc==='S7'||o.buoc==='H10'?'Đã vận hành':o.buoc==='S6'||o.buoc==='H9'?'Đã ký kết':'Đang theo đuổi'
+const dealStatus=o=>secDealStatus(o)
 const dealPapers=(o)=>dealPartner(o).contracts.filter(c=>c.opp===o.id)
 const dealLogs=o=>dealPartner(o).logs.filter(l=>l.opp===o.id)
 const dealTasks=o=>dealPartner(o).tasks.filter(l=>l.opp===o.id)
@@ -85,13 +85,13 @@ function stageLine(o){
 }
 function dealList(ignoreStage=false){
  const f=dealFilters
- return visibleDeals().filter(o=>o.flow===f.flow&&(!f.who||o.pt===f.who)&&(!f.kind||o.loai===f.kind)&&(ignoreStage||!f.stage||o.buoc===f.stage)&&(!f.state||(f.state==='open'?dealOpen(o):f.state==='end'?!dealOpen(o):f.state==='review'?o.review:f.state==='won'?o.closed:o.buoc==='SX'))&&(!f.q||norm([o.id,o.ten,o.pt,o.proj,dealPartner(o).name,o.dvtv].join(' ')).includes(norm(f.q))))
+ return visibleDeals().filter(o=>o.flow===f.flow&&(!f.who||o.pt===f.who)&&(!f.kind||o.loai===f.kind)&&(ignoreStage||!f.stage||o.buoc===f.stage)&&(!f.state||(f.state==='open'?dealOpen(o):dealStatus(o)===f.state))&&(!f.q||norm([o.id,o.ten,o.pt,o.proj,dealPartner(o).name,o.dvtv].join(' ')).includes(norm(f.q))))
 }
 function dealPage(){
  const f=dealFilters,list=visibleDeals().filter(o=>o.flow===f.flow)
- return pageHead('Cơ hội kinh doanh','Quản lý cơ hội hợp tác và cơ hội báo giá đoàn theo từng tiến trình.',btn('Xuất CSV','opp:export','Download')+btn('Tạo cơ hội','opp:new','Plus','btn primary'))+
- `<section class="op-wrap"><div class="op-flow-tabs row wrap">${btn("Hợp tác · 10 bước","opp:flow:partner","Handshake","btn "+(f.flow==="partner"?"primary":""))}${btn("Báo giá đoàn / FIT · 7 bước","opp:flow:sale","BriefcaseBusiness","btn "+(f.flow==="sale"?"primary":""))}</div><div class="op-tools">${findInput('opSearch','Tìm cơ hội, đối tác…',f.q)}
- ${select('opState',[['','Tất cả trạng thái'],['open','Đang mở'],['review','Chờ duyệt'],['won','Hoàn tất'],['lost','Dừng theo đuổi']],f.state,'Trạng thái cơ hội')}
+ return pageHead('Cơ hội kinh doanh',SALE_FLOW_ON?'Quản lý cơ hội hợp tác và cơ hội báo giá đoàn theo từng tiến trình.':'Quản lý cơ hội hợp tác theo 7 bước, từ nhận diện đến vận hành và quản trị.',btn('Xuất CSV','opp:export','Download')+btn('Tạo cơ hội','opp:new','Plus','btn primary'))+
+ `<section class="op-wrap"><div class="op-flow-tabs row wrap" ${SALE_FLOW_ON?"":"hidden"}>${btn("Hợp tác · 7 bước","opp:flow:partner","Handshake","btn "+(f.flow==="partner"?"primary":""))}${btn("Báo giá đoàn / FIT · 7 bước","opp:flow:sale","BriefcaseBusiness","btn "+(f.flow==="sale"?"primary":""))}</div><div class="op-tools">${findInput('opSearch','Tìm cơ hội, đối tác…',f.q)}
+ ${select('opState',[['','Tất cả trạng thái'],['open','Đang mở (chưa đóng)'],...DEAL_STATES],f.state,'Trạng thái cơ hội')}
  ${select('opWho',[['','Người phụ trách'],...new Set(list.map(o=>o.pt))],f.who,'Người phụ trách')}
  ${select('opKind',[['','Loại thương vụ'],...original.CAT.loaideal.map(x=>[x,x.split(' —')[0]])],f.kind,'Loại thương vụ')}
  ${ib('RotateCcw','opp:clear','Đặt lại bộ lọc')}
@@ -100,7 +100,7 @@ function dealPage(){
 }
 function dealResults(){
  const f=dealFilters,items=dealList(),active=items.filter(dealOpen),all=f.stage?dealList(true):items
- const sums=[['Cơ hội đang mở',active.length,'BriefcaseBusiness','#286dea'],['Giá trị dự kiến',cash(dealSum(active)),'Wallet','#6554d9'],['Dự báo theo xác suất',cash(dealSum(active,true)),'ChartNoAxesCombined','#008675'],['Chờ phê duyệt',active.filter(o=>o.review).length,'ClipboardCheck','#b76902']]
+ const sums=[['Cơ hội đang mở',active.length,'BriefcaseBusiness','#286dea'],['Giá trị dự kiến',cash(dealSum(active)),'Wallet','#6554d9'],['Dự báo theo xác suất',cash(dealSum(active,true)),'ChartNoAxesCombined','#008675'],['Ngủ đông',active.filter(o=>dealStatus(o)==='Ngủ đông').length,'Clock3','#b76902']]
  return `<div class="op-stats">${sums.map(([t,v,i,c])=>`<div style="--st:${c}"><span class="op-ico">${I(i,19)}</span><div><span>${t}</span><b>${v}</b></div></div>`).join('')}</div>
  <div class="op-stages" style="grid-template-columns:repeat(${listStages().length},minmax(115px,1fr))">${listStages().map((s,i)=>{const n=all.filter(o=>o.buoc===s.m).length;return `<button data-go="opp:stage:${s.m}" class="${f.stage===s.m?'is':''}" style="--st:${s.color}" aria-pressed="${f.stage===s.m}"><span><b>${n}</b> ${s.m!=='SX'?s.prob+'%':''}</span>${s.t}</button>`}).join('')}</div>
  ${f.stage?`<div class="between wrap op-sfilter"><span>${stageOf(f.stage).t} · ${items.length} cơ hội</span>${link('Xem mọi giai đoạn','opp:stage','X')}</div>`:''}
@@ -165,8 +165,8 @@ function dealForm(p,o,base){
  const dest=a.dvtv||p?.member?.split(',')[0]||'',parent=base?.id||o?.base||'',mode=base?'Tái ký':o?.mode||'Mới'
  const pick=p?selectedPartner(p):field('Đối tác','pid','',[['','Chọn đối tác'],...eligible.map(x=>[x.id,x.name])],true,true)
  drawer(o?'Chỉnh sửa cơ hội':'Tạo cơ hội',pick+
- field('Tên cơ hội','ten',o?o.ten:base?'Tái ký · '+a.ten:'','text',true,true,'placeholder="Ví dụ, đoàn hội nghị tại Serena tháng 3"')+
- (o?help('Quy trình · '+(isPartnership(o)?'Hợp tác 10 bước':'Báo giá đoàn 7 bước')):field('Quy trình','flow',base?.flow||dealFilters.flow,[['partner','Hợp tác · 10 bước'],['sale','Báo giá đoàn / FIT · 7 bước']],true,true))+field('Loại cơ hội','mode',mode,dealTypes,true)+field('Loại thương vụ','loai',a.loai||(dealFilters.flow==='partner'?original.CAT.loaideal.find(t=>t.startsWith('Hợp tác kênh')):''),original.CAT.loaideal,true)+
+ field('Tên cơ hội','ten',o?o.ten:base?'Tái ký · '+a.ten:'','text',true,true,'placeholder="Ví dụ, hợp tác phân phối vé năm 2027"')+
+ (!SALE_FLOW_ON?'<input type="hidden" name="flow" value="partner">':o?help('Quy trình · '+(isPartnership(o)?'Hợp tác 7 bước':'Báo giá đoàn 7 bước')):field('Quy trình','flow',base?.flow||dealFilters.flow,[['partner','Hợp tác · 7 bước'],['sale','Báo giá đoàn / FIT · 7 bước']],true,true))+field('Loại cơ hội','mode',mode,dealTypes,true)+field('Loại thương vụ','loai',a.loai||(dealFilters.flow==='partner'?original.CAT.loaideal.find(t=>t.startsWith('Hợp tác kênh')):''),original.CAT.loaideal,true)+
  '<div id="opBase" class="wide" hidden></div>'+
  field('Đơn vị hưởng lợi','dvtv',dest,[['','Chọn đơn vị'],...original.DVTV.map(d=>[d.ma,d.ma+' · '+d.ten])],false,true)+
  field('Dự án hoặc điểm đến','proj',a.proj||destName(dest),'text',false,true)+
@@ -209,22 +209,22 @@ function dealForm(p,o,base){
  }
  if(!p)inp('pid').onchange=()=>{const r=peer();inp('dvtv').value=r?.member?.split(',')[0]||'';refreshBase();updateStaff()}
  inp('mode').onchange=refreshBase;inp('dvtv').onchange=()=>updateStaff();if(inp('flow'))inp('flow').onchange=()=>updateStaff()
- updateStaff(true);refreshBase()
+ updateStaff(true);refreshBase();dealFormTidy()
 }
 function showDeal(o,view='overview'){
  const p=dealPartner(o),st=stageOf(o.buoc),i=stepIndex(o),edit=canDeal(o)
  const logs=dealLogs(o),tasks=dealTasks(o),papers=dealPapers(o)
  const action=(t,a,icon='',c='btn compact')=>btn(t,'opp:'+a+':'+o.id,icon,c)
- const tabs=[['overview','Tổng quan'],...(isPartnership(o)?[]:[['quotes','Báo giá',o.quotes.length]]),['logs','Tương tác',logs.length],['tasks','Việc cần làm',tasks.length],['docs','Hợp đồng',papers.length],['approval','Phê duyệt',o.approvals?.length||0],['history','Lịch sử']]
+ const tabs=[['overview','Tổng quan'],...(isPartnership(o)?[]:[['quotes','Báo giá',o.quotes.length]]),['logs','Tương tác',logs.length],['tasks','Việc cần làm',tasks.length],['docs','Hợp đồng',papers.length],...(SALE_FLOW_ON?[['approval','Phê duyệt',o.approvals?.length||0]]:[]),['history','Lịch sử']]
  const top=`<div class="op-detail wide"><div class="between wrap"><span class="op-sub">${o.id} · ${esc(o.mode)} · ${esc(o.loai)}</span>${stageBadge(o)}</div><h2>${esc(o.ten)}</h2>
  <div class="row wrap">${partnerLink(p)}<span>·</span>${esc(o.proj)}<span>·</span>${esc(o.pt)}</div>
  ${o.buoc!=='SX'?`<div class="op-path" style="grid-template-columns:repeat(${stagesFor(o).length-1},minmax(88px,1fr))">${stagesFor(o).slice(0,-1).map((s,j)=>`<span class="${o.closed||j<i?'passed':j===i?'now':''}"><b>${o.closed||j<i?'✓':j+1}</b>${s.t}</span>`).join('')}</div>`:''}
  <div class="op-tabset">${tabs.map(([id,n,c])=>btn(n+(c!=null?' '+cnt(c):''),'opp:open:'+o.id+':'+id,'',id===view?'is':'')).join('')}</div>`
- const foot=(edit? (i>0?action('Lùi bước','back','Undo2','btn'):'')+action('Dừng theo đuổi','stop','','btn op-danger')+action('Cập nhật tiến trình','step','ClipboardCheck','btn primary'):p.status===active?action('Tạo cơ hội tái ký','renew','Plus','btn primary'):'')
+ const foot=(edit? (i>0?action('Lùi bước','back','Undo2','btn'):'')+action('Dừng theo đuổi','stop','','btn op-danger')+action('Đổi trạng thái','state','Flag','btn')+action('Cập nhật tiến trình','step','ClipboardCheck','btn primary'):p.status===active?action('Tạo cơ hội tái ký','renew','Plus','btn primary'):'')
  let body=''
  if(view==='overview'){
  const deadline=!isPartnership(o)&&dealOpen(o)&&o.entered&&!o.loai.startsWith('Hợp tác kênh')&&i<3?new Date(Date.parse(o.entered+'Z')+[4,24,72][i]*3600000).toISOString():''
- const gates=isPartnership(o)?[{ok:!partnershipMissing(o,o.h||{}).length,t:st.q}]:checksDeal(o)
+ const gates=isPartnership(o)?partnershipChecks(o):checksDeal(o)
  body=`<div class="op-summary"><div><span>Giá trị dự kiến</span><b>${dealMoney(o.gt)}</b></div><div><span>Xác suất</span><b>${st.prob}%</b></div><div><span>Dự báo có trọng số</span><b>${dealMoney(dealSum([o],true))}</b></div></div>
  ${!dealOpen(o)?help(o.closed?'Đã hoàn tất bàn giao / thanh lý ngày '+date(o.end):'<b>Dừng theo đuổi · '+esc(o.lydo)+'</b><p>Bài học · '+esc(o.baihoc)+'</p>'):!edit?help('Hồ sơ đối tác chưa ở trạng thái Đang hoạt động. Cơ hội này chỉ có thể xem.'):
  `<div class="op-next">${head('Điều kiện chuyển bước',tag(dealStatus(o),o.review||o.returned?'warn':'wait'))}
@@ -232,7 +232,7 @@ function showDeal(o,view='overview'){
  ${o.returned?'<div class="red small">'+esc(o.returned)+'</div>':''}
  <div class="row wrap">${o.review?tag('Chờ duyệt · '+waitingTime(o.reviewAt),'warn'):''}${o.review&&mgr?action('Xem xét yêu cầu','review','ClipboardCheck'):''}${(!isPartnership(o)&&(i===1||i===2))?action('Báo giá','openQuotes','FileText'):''}${action('Ghi tương tác','log','MessageSquareText')+action('Tạo công việc','work','CalendarPlus')}</div></div>`}
  <div class="between wrap"><h3>Thông tin cơ hội</h3>${edit?action('Chỉnh sửa','edit','Pencil','link'):''}</div>
- ${info([['Đơn vị hưởng lợi',o.dvtv+' · '+destName(o.dvtv)],['Đơn vị phụ trách',original.USERS.find(x=>x.ten===o.pt)?.pkd],['Ngày mở',date(o.ngay)],['Dự kiến chốt',date(o.target)],['Thời gian dịch vụ',date(o.ci)+' – '+date(o.co)],['Quy mô',num(o.phong)+' phòng · '+num(o.pax)+' khách'],['Nguồn',o.channel],['Hồ sơ gốc',o.base&&byDeal(o.base)?link(esc(o.base),'opp:open:'+o.base):p.contracts.some(c=>c.no===o.base)?link(esc(o.base),'contractView:'+p.id+':'+p.contracts.findIndex(c=>c.no===o.base)):esc(o.base||'—'),true],['Nhu cầu', [o.need,o.mice?'MICE':'',o.fnb?'F&B':'',o.vuotkhung?'Chiết khấu vượt khung':''].filter(Boolean).join(' · ')],['Thời hạn xử lý',deadline?date(deadline)+' '+clock(deadline)+' · '+st.sla:st.sla],['Vào bước hiện tại',o.entered?date(o.entered)+' '+clock(o.entered)+' · '+waitingTime(o.entered):'Chưa có dữ liệu lịch sử'],...(isPartnership(o)?[['Điểm tổng hợp',o.h?.total],['NDA',o.h?.nda],['Loại hình',o.h?.model],['Đề xuất',o.h?.offer],['Tỷ lệ phân chia',o.h?.ratio],['Trách nhiệm',o.h?.duties],['Điều khoản',o.h?.terms],['Hồ sơ trình',o.h?.proof],['Văn kiện',o.h?.doc],['Đơn vị tiếp nhận',o.h?.unit],['Mốc triển khai',o.h?.plan],['Biên bản bàn giao',o.h?.delivery]]:[])])}`
+ ${info([['Đơn vị hưởng lợi',o.dvtv+' · '+destName(o.dvtv)],['Đơn vị phụ trách',original.USERS.find(x=>x.ten===o.pt)?.pkd],['Ngày mở',date(o.ngay)],['Dự kiến chốt',date(o.target)],...(isPartnership(o)?[]:[['Thời gian dịch vụ',date(o.ci)+' – '+date(o.co)],['Quy mô',num(o.phong)+' phòng · '+num(o.pax)+' khách'],['Nguồn',o.channel]]),['Hồ sơ gốc',o.base&&byDeal(o.base)?link(esc(o.base),'opp:open:'+o.base):p.contracts.some(c=>c.no===o.base)?link(esc(o.base),'contractView:'+p.id+':'+p.contracts.findIndex(c=>c.no===o.base)):esc(o.base||'—'),true],['Nhu cầu', [o.need,o.mice?'MICE':'',o.fnb?'F&B':'',o.vuotkhung?'Chiết khấu vượt khung':''].filter(Boolean).join(' · ')],...(isPartnership(o)?[]:[['Thời hạn xử lý',deadline?date(deadline)+' '+clock(deadline)+' · '+st.sla:st.sla]]),['Vào bước hiện tại',o.entered?date(o.entered)+' '+clock(o.entered)+' · '+waitingTime(o.entered):'Chưa có dữ liệu lịch sử'],...(isPartnership(o)?[['Trạng thái',dealStatus(o)],['Loại hình hợp tác',o.h?.model],['Đề xuất hợp tác',o.h?.offer],['Tỷ lệ góp vốn',o.h?.capital],['Tỷ lệ chia doanh thu',o.h?.revenue||o.h?.ratio],['Vai trò, trách nhiệm',o.h?.duties],['Điều khoản / term sheet',o.h?.terms],['Ghi chú phê duyệt',o.h?.approvalNote],['Văn kiện đã ký',o.h?.doc],['Kick-off',date(o.h?.kickoff)],['Dự kiến mở cửa',date(o.h?.openDate)],['Đơn vị chủ trì tiếp nhận',o.h?.unit],['Phụ trách triển khai',[o.h?.implOwner,o.h?.implDept].filter(Boolean).join(' · ')],['Biên bản bàn giao',o.h?.delivery],['Đơn vị tiếp nhận',o.h?.team],['Người tiếp nhận chính',o.h?.receiver]]:[])])}`
  }
  if(view==='approval')body=head('Lịch sử yêu cầu phê duyệt')+(reviewHistory(o)||empty('Chưa có yêu cầu.'))+(o.review&&mgr?action('Xem xét yêu cầu','review','ClipboardCheck'):'');
  if(view==='quotes'){
@@ -274,7 +274,7 @@ function acceptQuote(o,q){
  o.quotes.forEach(x=>{if(x!==q&&x.tt==='Chấp nhận')x.tt='Thay thế'})
  q.tt='Chấp nhận';o.gt=q.tong
 }
-const dealGate=o=>o.buoc==='H7'?(o.review||o.h?.approvalLevel||'Giám đốc Ban Kinh doanh'):o.buoc==='S4'&&o.vuotkhung?'Trưởng phòng':o.buoc==='S5'?'Pháp chế':''
+const dealGate=o=>isPartnership(o)?'':o.buoc==='S4'&&o.vuotkhung?'Trưởng phòng':o.buoc==='S5'?'Pháp chế':''
 function checksDeal(o){
  const sent=o.quotes.filter(q=>['Đã gửi','Đang thương lượng','Chấp nhận','Thay thế'].includes(q.tt))
  const accepted=o.quotes.some(q=>q.tt==='Chấp nhận'),f=o.f
@@ -394,6 +394,7 @@ function dealAction(s){
  case 'review':return dealRequest(o,true)
  case 'step':return advanceDeal(o)
  case 'stop':return stopDeal(o)
+ case 'state':return dealStateForm(o)
  case 'back':return backDeal(o)
  }
 }

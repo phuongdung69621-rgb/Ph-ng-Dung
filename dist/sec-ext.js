@@ -39,6 +39,8 @@ function secPrepare() {
     }
     db.payV = 1; changed = true
   }
+  if (typeof migratePipelineV2 === 'function' && migratePipelineV2()) changed = true
+  if (typeof syncAllDeals === 'function' && syncAllDeals()) changed = true
   return changed
 }
 let nidSeq = 0
@@ -311,6 +313,8 @@ function extAction(s) {
     case 'plan': return planForm(p, b == null ? undefined : +b, c == null ? undefined : +c)
     case 'planDel': return planDelete(p, +b, +c)
     case 'notifySettings': return notifySettings()
+    case 'apvTab': apvTab = a; return render()
+    case 'handover': return handoverForm(p, +b)
     case 'permitId': { const r = db.requests.find(x => x.id === a); if (!r) return; if (!mgr) return toast('Đổi sang vai Quản lý để xử lý đề nghị này'); if (r.status !== pending) { go('requests'); return toast('Đề nghị đã được xử lý') } return permit(r) }
     case 'ntf': {
       if (a === 'readall') { myInbox().forEach(n => n.read = true); save(); render(); return secNotifications() }
@@ -329,4 +333,56 @@ function extAction(s) {
       }
     }
   }
+}
+
+/* =====================================================================
+   PHÊ DUYỆT – 2 tab: Việc cần xử lý / Lịch sử quyết định
+   (không còn yêu cầu duyệt từ cơ hội)
+   ===================================================================== */
+let apvTab = 'todo'
+function decisionRows() {
+  const rows = []
+  for (const p of db.partners) for (const l of p.logs) {
+    if (l.title === 'Phê duyệt hồ sơ' || l.title === 'Trả lại bổ sung') rows.push({ at: l.at, type: 'Hồ sơ đối tác', p, by: l.by, from: p.submittedBy || p.owner, ok: l.title === 'Phê duyệt hồ sơ', result: l.title === 'Phê duyệt hồ sơ' ? 'Đã duyệt' : 'Trả lại bổ sung', note: l.title === 'Trả lại bổ sung' ? l.body : '' })
+    if (l.title === 'Tạo hồ sơ đối tác' && String(l.body).startsWith('Người tạo là cấp quản lý')) rows.push({ at: l.at, type: 'Hồ sơ đối tác', p, by: 'Hệ thống', from: l.by, ok: true, result: 'Tự động duyệt', note: 'Người tạo là cấp quản lý' })
+  }
+  for (const r of db.requests) if (r.status !== pending) rows.push({ at: r.reviewed || r.at, type: 'Phối hợp', p: get(r.pid), by: r.reviewer || '—', from: r.by, ok: r.status === 'Đã duyệt', result: r.status, note: r.status === 'Đã duyệt' ? 'Cấp: ' + r.scope.map(k => scopeMap[k]).join(', ') : r.reason, wait: r.reviewed ? waitingTime(r.at, r.reviewed) : '' })
+  return rows.filter(x => x.p).sort((a, b) => String(b.at).localeCompare(String(a.at)))
+}
+function secApprovals() {
+  const ps = db.partners.filter(p => p.status === draft && !p.reason && approverOf(p) === actor()), rq = db.requests.filter(r => r.status === pending), hist = decisionRows()
+  const tabs = `<div class="ltab sec-ltab">${[['todo', 'Việc cần xử lý', ps.length + rq.length], ['history', 'Lịch sử quyết định', hist.length]].map(([k, t, n]) => `<button type="button" class="lt ${apvTab === k ? 'on' : ''}" data-go="apvTab:${k}">${t} ${cnt(n)}</button>`).join('')}</div>`
+  const todo = `<div class="col"><section class="card"><div class="pad">${head('Duyệt hồ sơ đối tác mới ' + cnt(ps.length))}</div>${table(['Đối tác', 'Mã số thuế', 'Người gửi', 'Gửi lúc', 'Thời gian chờ', ''], ps.map(p => `<tr><td>${partnerLink(p)}<div class="tiny">${p.code}</div></td><td>${esc(p.tax || '—')}</td><td>${esc(p.submittedBy || p.owner)}</td><td>${p.submittedAt ? date(p.submittedAt) + ' ' + clock(p.submittedAt) : '—'}</td><td>${waitingTime(p.submittedAt)}</td><td>${btn('Xem xét', 'review:' + p.id, 'ClipboardCheck', 'btn compact primary')}</td></tr>`).join('') || `<tr><td colspan="6">${empty('Không còn hồ sơ chờ anh/chị duyệt.')}</td></tr>`)}</section>
+   <section class="card"><div class="pad">${head('Yêu cầu phối hợp ' + cnt(rq.length))}</div>${table(['Đối tác', 'Người đề nghị', 'Mục đích', 'Phạm vi xin cấp', 'Gửi lúc', 'Thời gian chờ', ''], rq.map(r => `<tr><td>${partnerLink(get(r.pid))}</td><td>${esc(r.by)}</td><td>${esc(r.purpose)}</td><td>${r.scope.map(k => scopeMap[k]).join(', ')}</td><td>${date(r.at)} ${clock(r.at)}</td><td>${waitingTime(r.at)}</td><td>${btn('Xem xét', 'permitId:' + r.id, 'ClipboardCheck', 'btn compact primary')}</td></tr>`).join('') || `<tr><td colspan="7">${empty('Không còn đề nghị chờ cấp quyền.')}</td></tr>`)}</section></div>`
+  const history = `<section class="card">${table(['Thời gian quyết định', 'Loại', 'Đối tượng', 'Người gửi', 'Kết quả', 'Người quyết định', 'Ghi chú / lý do', 'Thời gian chờ'], hist.map(x => `<tr><td>${date(x.at)} ${x.at ? clock(x.at) : ''}</td><td>${x.type}</td><td>${partnerLink(x.p)}</td><td>${esc(x.from)}</td><td>${tag(x.result, x.ok ? 'good' : x.result === 'Từ chối' ? 'bad' : 'warn')}</td><td>${esc(x.by)}</td><td>${esc(x.note || '—')}</td><td>${x.wait || '—'}</td></tr>`).join(''))}</section>`
+  return pageHead('Phê duyệt', 'Hồ sơ đối tác mới do quản lý trực tiếp của người gửi duyệt. Đề nghị phối hợp do Quản lý cấp quyền.') + tabs + (apvTab === 'history' ? history : todo)
+}
+
+/* =====================================================================
+   BÀN GIAO trên hợp đồng → tự điền sang cơ hội (bước Vận hành và quản trị)
+   ===================================================================== */
+function contractHandoverBlock(p, i) {
+  const c = p.contracts[i]; if (!c || c.kind !== 'Hợp đồng') return ''
+  const h = c.handover, deal = c.opp && db.opps?.find(o => o.id === c.opp)
+  const note = deal ? `<p class="tiny dim">Gắn cơ hội ${esc(deal.id)} · ${esc(dealStageLabel(deal))}. Biên bản bàn giao tự điền sang cơ hội ở bước Vận hành và quản trị.</p>` : ''
+  return `<h3 class="subheading">Bàn giao cho đơn vị khai thác</h3>${h ? info([['Biên bản bàn giao', h.record], ['Ngày bàn giao', date(h.date)], ['Đơn vị tiếp nhận', h.unit], ['Người tiếp nhận chính', h.receiver], ['Liên hệ', h.contact], ['File', h.fileName]]) : help('Chưa ghi nhận bàn giao.')}${note}<div class="row wrap">${canWork(p) ? link(h ? 'Sửa thông tin bàn giao' : 'Ghi nhận bàn giao', 'handover:' + p.id + ':' + i, 'FileCheck2') : ''}</div>`
+}
+function handoverForm(p, i) {
+  const c = p?.contracts[i]; if (!c || !canWork(p)) return
+  const h = c.handover || {}
+  drawer('Ghi nhận bàn giao', selectedPartner(p) + help('Văn kiện ' + esc(c.no) + (c.opp ? ' · gắn cơ hội ' + esc(c.opp) : '')) +
+    field('Mã hoặc link biên bản bàn giao', 'record', h.record || '', 'text', true, true) + field('Ngày bàn giao', 'date', h.date || DAY, 'date', true) +
+    field('Đơn vị tiếp nhận (khai thác)', 'unit', h.unit || '', 'text', true) + field('Người tiếp nhận chính', 'receiver', h.receiver || '', 'text', true) +
+    field('Liên hệ người tiếp nhận', 'contact', h.contact || '', 'text', false, true, 'placeholder="Số điện thoại hoặc email"') +
+    `<label class="field wide"><span>File biên bản đính kèm</span><input id="hoFile" type="file" accept=".pdf,.docx,.png,.jpg"></label>`, 'Lưu bàn giao', f => {
+      const file = $('#hoFile')?.files?.[0]
+      c.handover = { ...f, fileName: file?.name || h.fileName || '', by: actor(), at: stamp() }
+      newLog(p, 'Bàn giao · ' + c.no, f.unit + ' · ' + f.receiver + ' · ' + f.record, 5)
+      done('Đã ghi nhận bàn giao' + (c.opp ? ' · cập nhật sang cơ hội ' + c.opp : ''), 'partner/' + p.id + '/contracts')
+    })
+}
+/* ẩn các trường của luồng báo giá đoàn khi tạo / sửa cơ hội hợp tác */
+function dealFormTidy() {
+  if (typeof SALE_FLOW_ON !== 'undefined' && SALE_FLOW_ON) return
+  for (const n of ['channel', 'ci', 'co', 'phong', 'pax', 'mice', 'fnb', 'vuotkhung']) { const el = $('.drawer [name=' + n + ']'); if (el) el.closest('label').hidden = true }
 }

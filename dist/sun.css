@@ -94,3 +94,4 @@ table.registry{font-size:13.5px}.registry thead tr:first-child th{background:#f4
 .mailhead{background:#f6f8fc;padding:12px 14px;display:grid;gap:5px;font-size:13px;border-bottom:1px solid #e3e9f2}.mailhead span{display:inline-block;width:78px;color:#7b8aa1}
 .mailbody{padding:16px 16px 6px;font-size:14px;line-height:1.55}.mailbody p{margin:0 0 10px}
 .mailtable{border-collapse:collapse;margin:4px 0 14px;font-size:13.5px}.mailtable td{padding:5px 14px 5px 0;vertical-align:top}.mailtable td:first-child{color:#6b7c95;white-space:nowrap}
+.sec-ltab{margin:0 0 16px;padding:0}.sec-ltab .lt{background:none;border-top:0;border-left:0;border-right:0;font:inherit}
