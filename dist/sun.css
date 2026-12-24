@@ -79,3 +79,18 @@ table.registry{font-size:13.5px}.registry thead tr:first-child th{background:#f4
 @media(max-width:640px){.dpane .overviewKpi{grid-template-columns:1fr}.overviewKpi .figure{gap:5px}.overviewKpi .shortcut{flex-wrap:wrap;gap:5px}}
 
 .overviewKpi .shortcut svg{display:inline-block;vertical-align:middle}
+/* ===== SEC bổ sung 12/2026: thanh toán, thông báo, email ===== */
+.sec-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sec-tile{padding:14px 16px;display:flex;flex-direction:column;gap:6px;box-shadow:none;border:1px solid #e5ebf3}
+.sec-tile .row{gap:7px;color:#5c6f8a;font-size:13px}.sec-tile b{font-size:21px;letter-spacing:-.3px;color:#16243a;font-variant-numeric:tabular-nums}.sec-tile small{color:#7b8aa1;font-size:12px}
+.sec-h3{font-size:15px;margin:0}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.nowrap{white-space:nowrap}
+.sec-file{display:inline-flex;align-items:center;gap:4px;color:#235ac3;font-size:12.5px}
+@media(max-width:700px){.sec-tiles{grid-template-columns:1fr}}
+#push{position:fixed;top:66px;right:16px;z-index:195;display:flex;flex-direction:column;gap:10px;width:min(370px,calc(100vw - 32px));pointer-events:none}
+.pushc{pointer-events:auto;display:flex;gap:11px;align-items:flex-start;background:#fff;border:1px solid #dfe6f0;border-left:4px solid #2f7fee;border-radius:10px;padding:12px 10px 10px 13px;box-shadow:0 12px 32px #11244326;animation:show .2s ease-out}
+.pushc b{font-size:14px;display:block}.pushc p{font-size:13px;color:#4b5b72;margin:2px 0 4px}.pushc .row{gap:6px}.pushi{width:32px;height:32px;border-radius:50%;background:#eaf2ff;color:#2f7fee;display:grid;place-items:center;flex:none}
+.ntf{position:relative}.ntf.unread{background:#f3f8ff;border-color:#cfe0fb}.udot{width:9px;height:9px;border-radius:50%;background:#2f7fee;flex:none;margin-top:6px}
+.mailbox{border:1px solid #e3e9f2;border-radius:10px;overflow:hidden}
+.mailhead{background:#f6f8fc;padding:12px 14px;display:grid;gap:5px;font-size:13px;border-bottom:1px solid #e3e9f2}.mailhead span{display:inline-block;width:78px;color:#7b8aa1}
+.mailbody{padding:16px 16px 6px;font-size:14px;line-height:1.55}.mailbody p{margin:0 0 10px}
+.mailtable{border-collapse:collapse;margin:4px 0 14px;font-size:13.5px}.mailtable td{padding:5px 14px 5px 0;vertical-align:top}.mailtable td:first-child{color:#6b7c95;white-space:nowrap}
