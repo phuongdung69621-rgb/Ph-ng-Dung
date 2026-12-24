@@ -1,0 +1,17 @@
+.drawer.paperForm{width:min(1320px,97vw);max-width:97vw}
+.split{display:grid;grid-template-columns:minmax(285px,2fr) minmax(320px,3fr);gap:18px;grid-column:1/-1}
+.fields{display:grid;gap:12px;align-content:start;min-width:0}
+.preview{background:#eef2f7;border-radius:12px;padding:16px;min-width:0}
+#paper{background:white;margin-top:12px;padding:7%;font:16px/1.65 Georgia,serif;overflow-wrap:anywhere;min-height:660px;color:#192840;box-shadow:0 2px 9px #152b4614}
+#paper p,#paper h3{margin:16px 0}
+.hotel .filters{align-items:end;margin-bottom:16px}
+.hotel h3{margin-bottom:16px}
+.hotel .statbox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hotel .stat{padding:18px;display:grid;gap:12px}
+.hotel .stat:first-child{background:#fff6d9;border-color:#f3d78e}
+.hotel .stat b{font-size:21px}
+.hbar{margin-top:6px;background:#ecaa25;height:5px;border-radius:8px}
+#planPreview{min-width:0;overflow:auto}
+.drawer:has(#planPreview){width:min(810px,97vw);max-width:97vw}
+@media(max-width:900px){.split{display:block}.hotel .statbox{grid-template-columns:1fr 1fr}}
+@media print{body:has(#paper) :is(.shell,.top,.dw,.dwov,.fields,.preview>.between,.drawer>header,.drawer>footer,#pop){display:none!important}body:has(#paper),body:has(#paper) :is(#layer,.backdrop,.drawer,main,.form,.split,.preview,#paper){display:block!important;position:static!important;overflow:visible!important;width:100%!important;height:auto!important;max-width:none!important;max-height:none!important;padding:0!important;background:white!important;box-shadow:none!important}}
