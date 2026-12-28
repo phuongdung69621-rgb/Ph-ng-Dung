@@ -1,5 +1,12 @@
 'use strict'
 // SHE after-sales workspace. All state stays on this browser.
+function sheHome(){
+ const ps=db.partners.filter(owned),count=ps.filter(p=>p.status===active).length
+ return pageHead('Tổng quan công việc',date(flowNow())+' · '+actor(),btn('Tạo công việc','task:','CalendarPlus')+btn('Thêm đối tác','new','Plus','btn primary'))+
+ `<div class="col"><div class="statbox">${stat('Đối tác phụ trách',ps.length,'mine','UsersRound')+stat('Đang hoạt động',count,'active','BadgeCheck')+stat('Việc quá hạn',taskRows().filter(r=>!r.t.done&&taskState(r.t)==='Quá hạn').length,'overdue','Clock3')+stat('Hợp đồng sắp hết hạn',expires().length,'expiring','FileClock')}</div><div class="grid"><div class="col">
+ <div class="card pad">${head('Theo dõi hợp đồng',link('Xem tất cả','nav:contracts'))}${expires().map(({p,c,i})=>`<div class="simpleline between wrap"><div>${partnerLink(p)}<div class="tiny">${esc(c.no)}</div></div>${tag('Còn '+delta(c.end)+' ngày','warn')+link('Chi tiết','contractView:'+p.id+':'+i)}</div>`).join('')||empty('Chưa có hợp đồng sắp hết hạn.')}</div></div>
+ <div class="col">${taskPanel(null)}<section class="card pad">${head('Trạng thái đối tác')}${partnerStates.map(s=>`<div class="between simpleline">${s}<b>${ps.filter(p=>p.status===s).length}</b></div>`).join('')}</section></div></div></div>`
+}
 function sheWarnings(){
  const items=expires().map(({p,c,i})=>['Hợp đồng',p.name+' · '+c.no,'Còn '+delta(c.end)+' ngày','contractView:'+p.id+':'+i])
  for(const p of db.partners.filter(owned)){
