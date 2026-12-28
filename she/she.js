@@ -1,10 +1,5 @@
 'use strict'
 // SHE after-sales workspace. All state stays on this browser.
-function sheHome(){
- const ps=db.partners.filter(owned)
- return pageHead('Tổng quan','Chăm sóc đối tác · '+actor(),btn('Thêm đối tác','new','Plus','btn primary'))+
- '<div class="col"><div class="statbox">'+stat('Đối tác phụ trách',ps.length,'mine','UsersRound')+stat('Đang hoạt động',ps.filter(p=>p.status===active).length,'active','BadgeCheck')+stat('Hợp đồng sắp hết hạn',expires().length,'nav:contracts','ScrollText')+stat('Cảnh báo',sheWarnings().length,'nav:alerts','Bell')+'</div><section class="card pad">'+head('Hiệu quả kinh doanh',link('Mở báo cáo','nav:reports'))+targets().split('<section class="card">').slice(1).join('').split('</section>')[0]+'</section></div>'
-}
 function sheWarnings(){
  const items=expires().map(({p,c,i})=>['Hợp đồng',p.name+' · '+c.no,'Còn '+delta(c.end)+' ngày','contractView:'+p.id+':'+i])
  for(const p of db.partners.filter(owned)){
