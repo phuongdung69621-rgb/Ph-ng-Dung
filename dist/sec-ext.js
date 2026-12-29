@@ -49,7 +49,9 @@ const nid = () => Date.now().toString(36) + (nidSeq++).toString(36)
 /* =====================================================================
    TASK 7 – báo cáo
    ===================================================================== */
-const navOn = key => REPORTS_ON || !REPORT_KEYS.includes(key)
+// Module Nhật ký tương tác đang ẩn, nhật ký xem trong chi tiết đối tác. Đổi thành true để hiện lại.
+const LOGS_ON = false
+const navOn = key => (REPORTS_ON || !REPORT_KEYS.includes(key)) && (LOGS_ON || key !== 'interactions')
 
 /* =====================================================================
    TASK 1 – THANH TOÁN
@@ -206,10 +208,10 @@ function evPartnerResolved(p, pass, reason) {
   })
 }
 function evRequestCreated(r) {
-  const p = get(r.pid), scope = r.scope.map(k => scopeMap[k]).join(', ')
-  const mail = to => ({ subject: 'Đề nghị phối hợp: ' + p.name + ' – từ ' + r.by, lines: ['Kính gửi ' + to + ',', r.by + ' đề nghị phối hợp trên hồ sơ đối tác ' + p.name + '.', ['Mục đích', r.purpose], ['Phạm vi xin cấp', scope], ['Sale chủ quản hồ sơ', p.owner], ['Thời gian gửi', date(r.at) + ' ' + clock(r.at)]], cta: to === LEAD ? 'Xem xét đề nghị' : 'Mở hồ sơ đối tác' })
-  notify('E4', LEAD, { kind: 'action', ref: { t: 'r', id: r.id }, act: 'permitId:' + r.id, title: 'Đề nghị phối hợp chờ cấp quyền', body: p.name + ' · ' + r.by + ' · ' + scope, mail: mail(LEAD) })
-  if (p.owner && p.owner !== r.by && p.owner !== LEAD) notify('E4', p.owner, { kind: 'update', ref: { t: 'r', id: r.id }, act: 'nav:partner/' + p.id, title: 'Có đề nghị phối hợp trên hồ sơ của bạn', body: p.name + ' · ' + r.by + ' · ' + scope, mail: mail(p.owner) })
+  const p = get(r.pid), to0 = reqApprover(r)
+  const mail = to => ({ subject: 'Đề nghị phối hợp: ' + p.name + ' – từ ' + r.by, lines: ['Kính gửi ' + to + ',', r.by + ' đề nghị phối hợp trên hồ sơ đối tác ' + p.name + '.', ['Mục đích', r.purpose], ['Sale chủ quản hồ sơ', p.owner], ['Thời gian gửi', date(r.at) + ' ' + clock(r.at)]], cta: to === to0 ? 'Xem xét đề nghị' : 'Mở hồ sơ đối tác' })
+  notify('E4', to0, { kind: 'action', ref: { t: 'r', id: r.id }, act: 'permitId:' + r.id, title: 'Đề nghị phối hợp chờ cấp quyền', body: p.name + ' · ' + r.by + ' · ' + r.purpose, mail: mail(to0) })
+  if (p.owner && p.owner !== r.by && p.owner !== to0) notify('E4', p.owner, { kind: 'update', ref: { t: 'r', id: r.id }, act: 'nav:partner/' + p.id, title: 'Có đề nghị phối hợp trên hồ sơ của bạn', body: p.name + ' · ' + r.by + ' · ' + r.purpose, mail: mail(p.owner) })
 }
 function evRequestResolved(r) {
   const p = get(r.pid), ok = r.status === 'Đã duyệt'
@@ -227,7 +229,7 @@ function scanApprovals() {
   const hours = at => (Date.parse(now) - Date.parse(at)) / 3600000
   const items = [
     ...db.partners.filter(p => p.status === draft && !p.reason && p.submittedAt).map(p => ({ o: p, at: p.submittedAt, to: approverOf(p), what: 'Hồ sơ đối tác ' + p.name, act: 'review:' + p.id, ref: { t: 'p', id: p.id } })),
-    ...db.requests.filter(r => r.status === pending).map(r => ({ o: r, at: r.at, to: LEAD, what: 'Đề nghị phối hợp ' + (get(r.pid)?.name || ''), act: 'permitId:' + r.id, ref: { t: 'r', id: r.id } }))
+    ...db.requests.filter(r => r.status === pending).map(r => ({ o: r, at: r.at, to: reqApprover(r), what: 'Đề nghị phối hợp ' + (get(r.pid)?.name || ''), act: 'permitId:' + r.id, ref: { t: 'r', id: r.id } }))
   ]
   for (const x of items) {
     const h = hours(x.at)
@@ -350,10 +352,10 @@ function decisionRows() {
   return rows.filter(x => x.p).sort((a, b) => String(b.at).localeCompare(String(a.at)))
 }
 function secApprovals() {
-  const ps = db.partners.filter(p => p.status === draft && !p.reason && approverOf(p) === actor()), rq = db.requests.filter(r => r.status === pending), hist = decisionRows()
+  const ps = db.partners.filter(p => p.status === draft && !p.reason && approverOf(p) === actor()), rq = db.requests.filter(r => r.status === pending && r.by !== actor()), hist = decisionRows()
   const tabs = `<div class="ltab sec-ltab">${[['todo', 'Việc cần xử lý', ps.length + rq.length], ['history', 'Lịch sử quyết định', hist.length]].map(([k, t, n]) => `<button type="button" class="lt ${apvTab === k ? 'on' : ''}" data-go="apvTab:${k}">${t} ${cnt(n)}</button>`).join('')}</div>`
   const todo = `<div class="col"><section class="card"><div class="pad">${head('Duyệt hồ sơ đối tác mới ' + cnt(ps.length))}</div>${table(['Đối tác', 'Mã số thuế', 'Người gửi', 'Gửi lúc', 'Thời gian chờ', ''], ps.map(p => `<tr><td>${partnerLink(p)}<div class="tiny">${p.code}</div></td><td>${esc(p.tax || '—')}</td><td>${esc(p.submittedBy || p.owner)}</td><td>${p.submittedAt ? date(p.submittedAt) + ' ' + clock(p.submittedAt) : '—'}</td><td>${waitingTime(p.submittedAt)}</td><td>${btn('Xem xét', 'review:' + p.id, 'ClipboardCheck', 'btn compact primary')}</td></tr>`).join('') || `<tr><td colspan="6">${empty('Không còn hồ sơ chờ anh/chị duyệt.')}</td></tr>`)}</section>
-   <section class="card"><div class="pad">${head('Yêu cầu phối hợp ' + cnt(rq.length))}</div>${table(['Đối tác', 'Người đề nghị', 'Mục đích', 'Phạm vi xin cấp', 'Gửi lúc', 'Thời gian chờ', ''], rq.map(r => `<tr><td>${partnerLink(get(r.pid))}</td><td>${esc(r.by)}</td><td>${esc(r.purpose)}</td><td>${r.scope.map(k => scopeMap[k]).join(', ')}</td><td>${date(r.at)} ${clock(r.at)}</td><td>${waitingTime(r.at)}</td><td>${btn('Xem xét', 'permitId:' + r.id, 'ClipboardCheck', 'btn compact primary')}</td></tr>`).join('') || `<tr><td colspan="7">${empty('Không còn đề nghị chờ cấp quyền.')}</td></tr>`)}</section></div>`
+   <section class="card"><div class="pad">${head('Yêu cầu phối hợp ' + cnt(rq.length))}</div>${table(['Đối tác', 'Người đề nghị', 'Mục đích', 'Phạm vi xin cấp', 'Gửi lúc', 'Thời gian chờ', ''], rq.map(r => `<tr><td>${partnerLink(get(r.pid))}</td><td>${esc(r.by)}</td><td>${esc(r.purpose)}</td><td>${r.scope.map(k => scopeMap[k]).join(', ') || 'Quản lý chọn khi duyệt'}</td><td>${date(r.at)} ${clock(r.at)}</td><td>${waitingTime(r.at)}</td><td>${btn('Xem xét', 'permitId:' + r.id, 'ClipboardCheck', 'btn compact primary')}</td></tr>`).join('') || `<tr><td colspan="7">${empty('Không còn đề nghị chờ cấp quyền.')}</td></tr>`)}</section></div>`
   const history = `<section class="card">${table(['Thời gian quyết định', 'Loại', 'Đối tượng', 'Người gửi', 'Kết quả', 'Người quyết định', 'Ghi chú / lý do', 'Thời gian chờ'], hist.map(x => `<tr><td>${date(x.at)} ${x.at ? clock(x.at) : ''}</td><td>${x.type}</td><td>${partnerLink(x.p)}</td><td>${esc(x.from)}</td><td>${tag(x.result, x.ok ? 'good' : x.result === 'Từ chối' ? 'bad' : 'warn')}</td><td>${esc(x.by)}</td><td>${esc(x.note || '—')}</td><td>${x.wait || '—'}</td></tr>`).join(''))}</section>`
   return pageHead('Phê duyệt', 'Hồ sơ đối tác mới do quản lý trực tiếp của người gửi duyệt. Đề nghị phối hợp do Quản lý cấp quyền.') + tabs + (apvTab === 'history' ? history : todo)
 }

@@ -31,9 +31,25 @@ function secDealStatus(o){
  return s;
 }
 function dealStateForm(o){
- dealNested(o,'overview',()=>drawer('Đổi trạng thái cơ hội',dealHeader(o)+field('Trạng thái','state',DEAL_MANUAL.includes(o.state)?o.state:'Đang hoạt động',DEAL_MANUAL,true,true)+field('Ghi chú','note','','textarea',false,true)+help('Trạng thái chuyển tay. "Ngủ đông" hệ thống tự gắn khi cơ hội từ 2 tháng trở lên không có cập nhật; có cập nhật mới sẽ tự hết. Dừng theo đuổi tự chuyển sang Không thành công.'),'Lưu trạng thái',f=>{
-  o.state=f.state;dealTrail(o,'Trạng thái → '+f.state+(f.note?' · '+f.note:''));finishDeal(o,'Đã đổi trạng thái: '+f.state)
- }))
+ const stopped=o.buoc==='SX',lost=DEAL_MANUAL[3],now=stopped?lost:DEAL_MANUAL.includes(o.state)?o.state:DEAL_MANUAL[0];
+ dealNested(o,'overview',()=>drawer(stopped?'Mở lại cơ hội':'Đổi trạng thái cơ hội',dealHeader(o)+field('Trạng thái','state',stopped?DEAL_MANUAL[0]:now,stopped?DEAL_MANUAL.slice(0,2):DEAL_MANUAL,true,true)+'<div class="wide" id="lostBox" hidden>'+field('Lý do không thành công','lydo','',[['','Chọn lý do'],...stopReasons()],false,true)+'</div>'+field('Ghi chú','note','','textarea',false,true)+help(stopped?'Cơ hội quay lại bước '+esc(stageOf(o.prevStep||'H1').t)+'.':'Không thành công sẽ đóng cơ hội, có thể mở lại sau. "Ngủ đông" do hệ thống tự gắn khi từ 2 tháng trở lên không có cập nhật.'),'Lưu trạng thái',f=>{
+  if(f.state===lost){if(!f.lydo)return msg('Chọn lý do không thành công.');o.state='';o.lydo=f.lydo;o.baihoc=f.note;return moveDeal(o,'SX',f.lydo+(f.note?' · '+f.note:''))}
+  o.state=f.state;
+  if(stopped){o.lydo=o.baihoc=o.end='';dealTrail(o,'Mở lại cơ hội');return moveDeal(o,o.prevStep||'H1','Trạng thái '+f.state+(f.note?' · '+f.note:''))}
+  dealTrail(o,'Trạng thái → '+f.state+(f.note?' · '+f.note:''));finishDeal(o,'Đã đổi trạng thái: '+f.state)
+ }));
+ const s=$('.drawer [name=state]');s.onchange=()=>$('#lostBox').hidden=s.value!==lost;
+}
+/* ---- gắn hợp đồng đã có trên hồ sơ vào cơ hội ---- */
+const freePapers=o=>dealPartner(o).contracts.filter(c=>!c.opp&&!c.closed&&!c.renewed&&c.kind==='Hợp đồng'&&ctSigned(c));
+function attachPaper(o){
+ const p=dealPartner(o),list=freePapers(o);if(!list.length)return toast('Đối tác chưa có hợp đồng đã ký nào để gắn.');
+ dealNested(o,'overview',()=>drawer('Gắn hợp đồng có sẵn',dealHeader(o)+field('Hợp đồng đã ký','no',list[0].no,list.map(c=>[c.no,c.no+' · '+date(c.start)+' – '+date(c.end)]),true,true)+field('Liên kết bản gốc đã số hóa','file',list[0].file||'','url',true,true,'placeholder="https://drive.google.com/…"'),'Gắn hợp đồng',f=>{
+  if(!/^https:\/\/[^\s/]+/.test(f.file))return msg('Cần liên kết HTTPS tới bản gốc.');
+  const c=list.find(x=>x.no===f.no);c.opp=o.id;c.file=f.file;c.signed||=c.start;dealTrail(o,'Gắn hợp đồng '+c.no,{file:f.file});
+  const moved=syncDealAuto(o);finishDeal(o,moved?'Đã gắn '+c.no+' · cơ hội chuyển sang '+dealStageLabel(o):'Đã gắn '+c.no)
+ }));
+ const s=$('.drawer [name=no]');s.onchange=()=>$('.drawer [name=file]').value=list.find(c=>c.no===s.value).file||''
 }
 /* ---- điều kiện từng bước ---- */
 const signedPaper=o=>dealPapers(o).find(c=>c.kind==='Hợp đồng'&&c.signed&&c.start&&c.end&&c.end>=c.start&&/^https:\/\/[^\s/]+/.test(c.file||'')&&!c.closed);
@@ -60,9 +76,9 @@ function partnershipFields(o){
   '<h3 class="subheading wide">Đề xuất hợp tác</h3>'+getF('offer','Nội dung đề xuất hợp tác','textarea')+field('Tỷ lệ góp vốn','capital',h.capital||'','text',true,false,'placeholder="Ví dụ, Sun 60% · Đối tác 40% hoặc Không góp vốn"')+field('Tỷ lệ chia doanh thu','revenue',h.revenue||'','text',true,false,'placeholder="Ví dụ, Sun 85% · Đối tác 15%"')+getF('duties','Vai trò, trách nhiệm của mỗi bên','textarea')+
   '<h3 class="subheading wide">Điều khoản</h3>'+getF('terms','Bộ điều khoản chính / term sheet đã trao đổi (thương mại và pháp lý)','textarea')+getF('termsLink','Link term sheet','url',h.termsLink||'',false,'placeholder="https://"');
  case 'H4':return help('Hồ sơ trình phê duyệt thực hiện trên hệ thống khác. CRM không có dữ liệu nên không kiểm tra điều kiện ở bước này.')+getF('approvalNote','Ghi chú kết quả phê duyệt (nếu có)','textarea','',false);
- case 'H5':{const x=signedPaper(o);return x?help('✓ Đã có văn kiện '+esc(x.no)+' · hiệu lực '+date(x.start)+' – '+date(x.end)+'. Cơ hội tự chuyển sang Triển khai.'):help('Bước này tự chuyển khi Sale ghi nhận hợp đồng gắn cơ hội. Nhập thông tin hợp đồng dưới đây hoặc dùng Ghi nhận hợp đồng trên hồ sơ.')+getF('doc','Số văn kiện đã ký')+field('Ngày ký','signed',DAY,'date',true,false,'max="'+DAY+'"')+field('Ngày hiệu lực','from','','date',true)+field('Ngày hết hạn','to','','date',true)+getF('url','Liên kết bản gốc đã số hóa','url','',true,'placeholder="https://drive.google.com/…"')+'<label class="field wide"><span>File hợp đồng đính kèm</span><input id="oppFile" type="file" accept=".pdf,.docx,.png,.jpg"></label>'}
+ case 'H5':{const x=signedPaper(o);return x?help('✓ Đã có văn kiện '+esc(x.no)+' · hiệu lực '+date(x.start)+' – '+date(x.end)+'. Cơ hội tự chuyển sang Triển khai.'):help('Bước này tự chuyển khi Sale ghi nhận hợp đồng gắn cơ hội. Nhập thông tin hợp đồng dưới đây'+(freePapers(o).length?' hoặc gắn hợp đồng đã có trên hồ sơ.':'.'))+(freePapers(o).length?'<div class="wide">'+btn('Gắn hợp đồng có sẵn','opp:attach:'+o.id,'Link2','btn compact')+'</div>':'')+getF('doc','Số văn kiện đã ký')+field('Ngày ký','signed',DAY,'date',true,false,'max="'+DAY+'"')+field('Ngày hiệu lực','from','','date',true)+field('Ngày hết hạn','to','','date',true)+getF('url','Liên kết bản gốc đã số hóa','url','',true,'placeholder="https://drive.google.com/…"')+'<label class="field wide"><span>File hợp đồng đính kèm</span><input id="oppFile" type="file" accept=".pdf,.docx,.png,.jpg"></label>'}
  case 'H6':return getF('kickoff','Ngày kick-off','date')+getF('openDate','Ngày dự kiến mở cửa','date')+getF('unit','Đơn vị chủ trì tiếp nhận (triển khai dự án)')+getF('implOwner','Người phụ trách triển khai')+getF('implDept','Bộ phận phụ trách triển khai')+getF('plan','Ghi chú kế hoạch','textarea','',false)+help('Đủ thông tin kế hoạch thì cơ hội tự chuyển sang Vận hành và quản trị.');
- case 'H7':{const x=handoverPaper(o),c=dealPapers(o)[0];return x?help('✓ Biên bản '+esc(x.handover.record)+' · '+esc(x.handover.unit)+' · '+esc(x.handover.receiver)):help('Dữ liệu bàn giao do Sale nhập ở hợp đồng và tự điền sang cơ hội.')+(c?link('Ghi nhận bàn giao trên '+esc(c.no),'handover:'+p.id+':'+p.contracts.indexOf(c),'FileCheck2'):help('Cơ hội chưa gắn hợp đồng.'))}
+ case 'H7':{const x=handoverPaper(o),c=dealPapers(o)[0];return x?help('✓ Biên bản '+esc(x.handover.record)+' · '+esc(x.handover.unit)+' · '+esc(x.handover.receiver)):help('Dữ liệu bàn giao do Sale nhập ở hợp đồng và tự điền sang cơ hội.')+(c?link('Ghi nhận bàn giao trên '+esc(c.no),'handover:'+p.id+':'+p.contracts.indexOf(c),'FileCheck2'):help('Cơ hội chưa gắn hợp đồng.')+(freePapers(o).length?btn('Gắn hợp đồng có sẵn','opp:attach:'+o.id,'Link2','btn compact'):''))}
  default:return '';
  }
 }
@@ -80,7 +96,7 @@ function partnershipAdvance(o){
  const missing=partnershipMissing(o,h);
  if(current==='H5'){
   if(!f.doc||!f.from||!f.to||f.to<f.from||!/^https:\/\/[^\s/]+/.test(f.url||''))return msg('<b>Chưa đủ thông tin hợp đồng</b><br>Số văn kiện, ngày hiệu lực ≤ ngày hết hạn, liên kết HTTPS bản gốc.');
-  const p=dealPartner(o);if(p.contracts.some(c=>bare(c.no)===bare(f.doc)))return msg('Số văn kiện đã tồn tại. Gắn văn kiện có sẵn vào cơ hội ở tab Hợp đồng.');
+  const p=dealPartner(o);if(p.contracts.some(c=>bare(c.no)===bare(f.doc)))return msg('Số văn kiện đã tồn tại. Dùng nút Gắn hợp đồng có sẵn.');
   const file=$('#oppFile')?.files?.[0];
   p.contracts.push({title:o.ten,no:f.doc,kind:'Hợp đồng',signed:f.signed,start:f.from,end:f.to,file:f.url,opp:o.id,payments:[],plan:[],fileName:file?.name||''});
   p.tasks.push({title:'Theo dõi hiệu lực · '+f.doc,origin:'Văn kiện',due:f.from+'T17:00',opp:o.id,owner:p.owner});
