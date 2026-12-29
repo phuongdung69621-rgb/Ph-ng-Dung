@@ -48,8 +48,8 @@ function importPlan(){
  drawer('Nhập KPI & Budget',field('Cấp giao KPI','scope',gridLevel==='unit'?'unit':unitFilter>=0?'pair':'partner',menu,false,true)+help('CSV UTF-8 · Tháng MM/YYYY · Số nguyên không âm, không dùng dấu phân cách hàng nghìn. Dòng trùng kỳ và phạm vi trong hệ thống sẽ được thay thế sau khi xác nhận.')+'<div class="wide">'+btn('Tải mẫu theo cấp đã chọn','planTemplate','Download')+'</div><input class="wide" type="file" accept=".csv" id="planFile"><div class="wide" id="planPreview"></div>','Xác nhận nhập',()=>{
  if(!pendingRows.length)return msg('Hãy chọn tệp hợp lệ.')
  if(snapshot!==localStorage.getItem(KPI))return msg('KPI vừa thay đổi. Hãy chọn lại tệp.')
- const out=targetRows().filter(o=>!pendingRows.some(x=>samePlan(x,o)))
- localStorage.setItem(KPI,JSON.stringify(out.concat(pendingRows)))
+ const both=pendingRows.flatMap(x=>[{...x,role:0},{...x,role:2}]),out=targetRows().filter(o=>!both.some(x=>samePlan(x,o)))
+ localStorage.setItem(KPI,JSON.stringify(out.concat(both)))
  const first=pendingRows[0];gridLevel=first.level;gridMonth=first.m;unitFilter=first.park;channelFilter=-1;done('Đã nhập '+pendingRows.length+' dòng KPI','targets')
  })
  const scope=$('[name=scope]'),file=$('#planFile'),preview=$('#planPreview'),submit=$('.drawer [type=submit]'),role=dp.roles[mgr?0:2]

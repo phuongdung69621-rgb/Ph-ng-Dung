@@ -160,7 +160,8 @@ const reportPartner=p=>p&&[active,paused].includes(p.status);
 const activeOwner=p=>!!p?.owner&&original.USERS.some(u=>u.ten===p.owner)&&p.ownerActive!==false;
 const requiredPartner=p=>[['Tên pháp lý',p.legal],['Quốc gia',p.country],['Loại đối tác',p.category],['Nhóm ngành',p.industry],['Loại hình hợp tác',p.type],['Đơn vị chủ trì',p.unit],['Người phụ trách đang làm việc',activeOwner(p)]].filter(x=>!x[1]).map(x=>x[0]);
 const realStamp=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,16);
-const flowNow=()=>new Date(Date.now()+7*3600000+(db.flowOffset||0)*3600000).toISOString().slice(0,16);
+// Demo cố định tại 21/12/2026 để số ngày còn lại, việc quá hạn và lịch luôn khớp nhau.
+const flowNow=()=>new Date(Date.parse(DAY+'T09:30Z')+(db.flowOffset||0)*3600000).toISOString().slice(0,16);
 const flowDays=(from,to=flowNow())=>Math.floor((Date.parse(to)-Date.parse(from))/86400000);
 const taskState=t=>t.done?'Hoàn thành':t.due<flowNow()?'Quá hạn':t.accepted?'Đang thực hiện':'Mới';
 const taskTag=t=>tag(taskState(t),t.done?'good':taskState(t)==='Quá hạn'?'bad':t.accepted?'':'warn');
@@ -326,7 +327,7 @@ window.sunWork={
 }
 
 function render(){
- db.opps??=[];normalizeDirectory();scanWorkflow()
+ db.opps??=[];normalizeDirectory();scanWorkflow();wsSeed()
  const [page,id,t]=location.hash.slice(1).split('/')
  route=page||'list';part=get(id||0);tab=t||'overview';extra=id||''
  if(route==='partner'&&!part||route==='approval'&&!mgr||route!=='partner'&&!navs.some(n=>n[0]===route))route='list'
@@ -342,12 +343,12 @@ function render(){
  const menu=key=>{const [k,n,ic]=navs.find(x=>x[0]===key);return `<button class="mi ${current===k?'on':''}" data-go="nav:${k}"><span class="mic">${I(ic,18)}</span>${n}${counts[k]?'<span class="cnt">'+counts[k]+'</span>':''}</button>`}
  $('.side-top').innerHTML='<div class=navsec>Quản lý đối tác</div>'+menu('home')+menu('list')+menu('contacts')+'<div class=navsec>Hoạt động kinh doanh</div>'+menu('contracts')+menu('tasks')+menu('targets')+menu('alerts')+'<div class=navsec>Báo cáo kinh doanh</div>'+menu('reports')+menu('hotels')
  $('.side-bot').innerHTML=btn('Hướng dẫn demo','help','CircleHelp','mi')+`<button class="mi rolebtn" data-go="roles">${ava(actor())}<span class="grow"><b>${actor()}</b><small>${mgr?'Quản lý':'Sale phụ trách'} · Đổi vai</small></span>${I('ChevronDown',15)}</button>`
- const main=$('#main'),isPartner=route==='partner',list=current==='list'
+ const isCt=route==='contracts'&&extra!==''&&!!part?.contracts[+tab]&&owned(part),main=$('#main'),isPartner=route==='partner'||isCt,list=current==='list'
  main.className='main '+(list?'partners':route==='reports'?'report-page':'internal')
- main.style.padding=route==='tasks'?'0':'';main.style.overflow=route==='tasks'?'auto':'';
- main.innerHTML=list?listPage():({tasks:calendarPage,contacts:contactsPage,contracts:contractsPage,home:sheHome,reports,targets,hotels:sheHotels,alerts:sheAlerts})[route]();$('#alertCount').textContent=sheWarnings().length
+ 
+ main.innerHTML=list?wsList():({tasks:wsCalendar,contacts:contactsPage,contracts:wsContracts,home:sheHome,reports,targets:wsTargets,hotels:sheHotels,alerts:sheAlerts})[route]();$('#alertCount').textContent=sheWarnings().length
  $('#dw').classList.toggle('on',isPartner);$('#dwov').classList.toggle('on',isPartner)
- $('#dw').innerHTML=isPartner?profile():''
+ $('#dwov').dataset.go=isCt?'ctBack':'nav:list';$('#dw').innerHTML=isCt?wsContract(part,+tab):isPartner?wsPartner():''
  if(isPartner){
  const act=$('.dtab.on');if(act)act.parentElement.scrollLeft=Math.max(0,act.offsetLeft-act.parentElement.offsetLeft-act.parentElement.clientWidth/2)
  }
@@ -897,13 +898,13 @@ function more(el){
 }
 function action(s,el){
  const [act,a,b]=s.split(':'),p=a!==''&&a!=null?get(a):null,i=b==null?undefined:+b
- if(sheAction(act,a,b,el))return; switch(act){
+ if(wsAction(act,a,b,el)||sheAction(act,a,b,el))return; switch(act){
 
 
  case 'life':return lifecycleAction(a,get(b))
  case 'flowSettings':return flowSettings()
  case 'taskState':return updateTaskState(p,i)
- case 'addRecord':return drawer('Thêm mới',btn('Đối tác','new','UserRoundPlus','choice wide')+btn('Công việc','task:','CalendarPlus','choice wide')+btn('Hợp đồng','contract:','FilePlus2','choice wide'))
+ case 'addRecord':return drawer('Thêm mới',btn('Đối tác','new','UserRoundPlus','choice wide')+btn('Lịch hẹn','wsNew:appt','CalendarDays','choice wide')+btn('Công việc','task:','CalendarPlus','choice wide')+btn('Hợp đồng','contract:','FilePlus2','choice wide'))
  case 'insight':insight();break
  case 'ltab':filterName=a;pageNo=1;render();break
  case 'columns':wideTable=!wideTable;render();break
@@ -999,7 +1000,7 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{if(e.target.id==='dirContactSearch'){contactFilters.q=e.target.value;$('#dirContactResults').innerHTML=contactDirectory();return}if(e.target.id==='dirLogSearch'){interactionFilters.q=e.target.value;$('#dirLogResults').innerHTML=interactionDirectory();return}if(e.target.id==='listSearch'){q=e.target.value;pageNo=1;$('#listTable').innerHTML=listTable()}})
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(!$('.drawer')&&route==='partner')go('list');else close()}
+ if(e.key==='Escape'){if(!$('.drawer')&&$('#dw').classList.contains('on'))action($('#dwov').dataset.go);else close()}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();globalSearch()}
  if(e.key==='Tab'&&$('.drawer')){
  const all=$$('.drawer button,.drawer input,.drawer select,.drawer textarea,.drawer a').filter(el=>el.getClientRects().length&&!el.disabled)
