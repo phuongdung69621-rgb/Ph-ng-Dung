@@ -927,7 +927,7 @@ function action(s,el){
  case 'role':filterName='all';typeFilter='';salesFilter='';mgr=a==='1';localStorage.setItem(ROLE,mgr?'manager':'sale');unitFilter=channelFilter=-1;go('list');toast('Đã chuyển sang '+(mgr?'Quản lý':'Sale phụ trách'));break
  case 'help':guide();break
  case 'more':more(el);break
- case 'reset':drawer('Đặt lại dữ liệu demo',help('Các thay đổi trong bản demo trên trình duyệt này sẽ bị xóa.'),'Đặt lại',()=>{[DBKEY,KPI,ROLE].forEach(k=>localStorage.removeItem(k));db=seed();mgr=false;unitFilter=channelFilter=-1;go('partner/0')});break
+ case 'reset':drawer('Đặt lại dữ liệu demo',help('Các thay đổi trong bản demo trên trình duyệt này sẽ bị xóa.'),'Đặt lại',()=>{[DBKEY,KPI,ROLE,HKPI].forEach(k=>localStorage.removeItem(k));db=seed();mgr=false;unitFilter=channelFilter=-1;go('partner/0')});break
  case 'month':go('reports/'+(route==='partner'?part.id:'all')+'/'+a);break
  case 'favorite':part.fav=!part.fav;save();render();toast(part.fav?'Đã thêm vào yêu thích':'Đã bỏ yêu thích');break
  case 'favorites':favOnly=!favOnly;render();break

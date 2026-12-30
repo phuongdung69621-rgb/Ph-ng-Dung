@@ -161,6 +161,10 @@ header{background:white;border-bottom:1px solid var(--line)}
 .tabs button{padding:6px 12px;font-size:.875rem;line-height:1.28;color:#4a617e;border-radius:6px;font-weight:400}
 .tabs button.active{color:#1d58ca;background:#fff;font-weight:700;box-shadow:0 1px 4px #0d32601c}
 .tabs button:hover:not(.active){background:#e5eaf2}
+.cmpnote{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;background:#eef4ff;border:1px solid #d5e3fb;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.86rem;color:#3c5475}
+.cmpnote span{display:inline-flex;align-items:center;gap:6px}.cmpnote b{color:var(--ink)}
+.cmpwith{border-top:1px solid var(--line);margin-top:15px;padding-top:13px}.cmpwith>b{display:block;font-size:.9rem;margin-bottom:8px}
+.ctrl .filter.time{max-width:none}
 .legend{display:flex;flex-wrap:wrap;gap:17px;color:var(--muted);font-size:.81rem;align-items:center}
 .legend span,.withicon{display:inline-flex;align-items:center;gap:7px}
 .legend i,.swatch{display:inline-block;flex:none;width:10px;height:10px;background:var(--color);border-radius:3px}
@@ -268,8 +272,6 @@ select,input[type=month]{appearance:none;border:1px solid #d9e3ef;border-radius:
 .dayChoices{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:12px}
 .dayChoices button{padding:5px 9px;border:1px solid #dae3ef;border-radius:7px;font-size:.82rem}
 .dayChoices button:hover,.dayChoices .sel{background:var(--pale);color:#1657c8;border-color:#9dbbed}
-.dayCheck{display:flex;align-items:center;gap:7px;font-size:.875rem;margin-top:13px}
-.dayCheck input{width:16px;height:16px;accent-color:var(--blue);margin:0}
 #dateline{font-size:.82rem;color:#3f638a;margin-top:10px}
 .ctrl{flex-wrap:wrap}
 .dayPlot{overflow-x:auto;overflow-y:hidden}
@@ -282,7 +284,7 @@ select,input[type=month]{appearance:none;border:1px solid #d9e3ef;border-radius:
 .rawSearch{margin:0 20px 8px}.rawDates{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px 4px}.rawDates label{font-size:.84rem;color:#5a6d85}.rawDates input{display:block;width:100%;margin-top:5px;border:1px solid #d9e3ef;border-radius:8px;padding:8px;font:inherit;font-size:.9rem;color:#193450}#rawErr{color:#b93743;font-size:.86rem;padding:4px 12px 0}
 .rawFoot{display:flex;align-items:center;gap:14px;padding:12px 20px 16px;border-top:1px solid #edf1f6;font-size:.9rem;color:#5a6d85}.rawFoot>span{flex:1}.rawFoot b{color:#193450}.rawFoot .primary:disabled{opacity:.45;cursor:not-allowed}.rawDone p{padding:0 20px 18px;color:#5a6d85;font-size:.93rem}
 @media(max-width:950px){.ctrl .rangeLabel{display:block;grid-column:1/-1;text-align:left;margin:0}.ctrl .rangeLabel br{display:none}.ctrl .rangeLabel b{margin-right:12px}}
-@media(max-width:650px){.hrow{flex-wrap:wrap}.ctrl .rangeLabel br{display:block}.ctrl .filter.time{grid-column:1/-1}.act #raw{width:auto;padding:0 9px;font-size:.8rem}.longRaw{display:none}#pop .timeTabs .tabs{grid-template-columns:repeat(4,1fr)}#pop .timeTabs button:last-child{grid-column:1/-1}.selectline input[type=date]{padding:8px 3px;font-size:.8rem}.dayChoices button{font-size:.78rem;padding:4px 6px}}
+@media(max-width:650px){.hrow{flex-wrap:wrap}.ctrl .rangeLabel br{display:block}.ctrl .filter.time{grid-column:1/-1}.cmpnote span{flex-wrap:wrap}.act #raw{width:auto;padding:0 9px;font-size:.8rem}.longRaw{display:none}#pop .timeTabs .tabs{grid-template-columns:repeat(4,1fr)}#pop .timeTabs button:last-child{grid-column:1/-1}.selectline input[type=date]{padding:8px 3px;font-size:.8rem}.dayChoices button{font-size:.78rem;padding:4px 6px}}
 @media(min-width:651px){.shortRaw{display:none}}
 @media print{#rawNotice{display:none!important}.dayPlot svg{max-width:100%}}
 
@@ -373,7 +375,7 @@ const roles=[{name:'Lãnh đạo SHE',short:'LĐ',title:'Lãnh đạo SHE',p:all
 {name:'Nhân viên kinh doanh',short:'KD',title:'Nhân viên kinh doanh',p:[0,1,2,3],a:[0,4,5]}];
 const end=2026*12+11, first=2024*12, refDay=14;
 const ids=['p','a','c'],lists={p:parks,a:agents,c:channels},labels={p:'Công viên',a:'Đối tác',c:'Kênh bán'};
-let state={view:'unit',role:0,time:'year',s:end-11,e:end,p:[],a:[],c:[],metric:'rev',mix:'rev',bad:false};
+let state={view:'unit',role:0,time:'year',s:end-11,e:end,p:[],a:[],c:[],metric:'rev',mix:'rev',bad:false,cmp:null};
 function allowed(k){
  const r=roles[state.role],profiles=JSON.parse(localStorage.getItem('after-sale-sunCRM-sales-v2')||'null')?.partners||[];
  const a=r.a.filter(i=>(state.view==='unit'||i!==15)&&(i>=14||!profiles.some(p=>p.id===i&&['Nháp','Lưu trữ','Chờ duyệt','Cần bổ sung'].includes(p.status))));
@@ -383,6 +385,21 @@ function picked(k){let a=allowed(k);return state[k].length?a.filter(i=>state[k].
 // The source fixture is a monthly cube. Allocate it once into daily facts.
 // Cumulative integer splits keep every additive field equal to its monthly total.
 const daily=()=>state.time==='day';
+// So sánh hai khoảng tự chọn: kỳ này là state.from/to, kỳ so sánh là state.cmp=[từ, đến].
+const daysOf=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+const wholeMonths=(a,b)=>a.endsWith('-01')&&(b===lastDate||+b.slice(-2)===last(dateMonth(b)));
+const kpiOn=()=>!daily()||!!state.cmp&&wholeMonths(state.from,state.to);
+const nowName=()=>state.cmp?'Kỳ này':'Kỳ này',oldName=()=>state.cmp?'Kỳ so sánh':'Cùng kỳ',vsName=()=>state.cmp?'so với kỳ so sánh':'so với cùng kỳ';
+const spanStr=(a,b)=>a===b?displayDay(a):(a.slice(0,4)===b.slice(0,4)?displayDay(a).slice(0,5):displayDay(a))+' – '+displayDay(b);
+// Khoảng liền trước: tròn tháng thì lùi đủ số tháng, còn lại lùi đúng số ngày.
+function before(a,b){
+ if(a.endsWith('-01')){
+  const n=dateMonth(b)-dateMonth(a)+1,ma=dateMonth(a)-n,mb=dateMonth(b)-n,d=+b.slice(-2);
+  if(ma>=first)return [dayKey(ma,1),dayKey(mb,d===last(dateMonth(b))?last(mb):Math.min(d,last(mb)))];
+ }
+ const n=daysOf(a,b),to=offsetDay(a,-1),from=offsetDay(a,-n);
+ return to<firstDate?[a,b]:[from<firstDate?firstDate:from,to];
+}
 const dayKey=(m,d)=>year(m)+'-'+two(month(m))+'-'+two(d);
 const dateMonth=s=>Number(s.slice(0,4))*12+Number(s.slice(5,7))-1;
 const displayDay=s=>s.split('-').reverse().join('/');
@@ -426,8 +443,41 @@ function facts(x,m){
  if(x.days)return x.days;
  const parts=dailyParts(x.v,m,m*2341+x.sku*311+x.a*19);
  // Keep full-range exports bounded in memory.
- if(state.e-state.s<4)x.days=parts;
+ if(state.e-state.s<4&&(!state.cmp||dateMonth(state.cmp[1])-dateMonth(state.cmp[0])<4))x.days=parts;
  return parts;
+}
+function rangeReport(){
+ const p=picked('p'),c=picked('c'),a=picked('a').filter(i=>c.includes(byAgent[i]));
+ const group={p:p.map(pair),a:a.map(pair),c:c.map(pair),sku:p.flatMap(i=>[0,1,2].map(j=>pair(i*3+j)))};
+ const refs=Object.fromEntries(Object.entries(group).map(([k,arr])=>[k,new Map(arr.map(q=>[q.id,q]))]));
+ const spans={v:[state.from,state.to],prev:state.cmp},most=Math.max(...Object.values(spans).map(x=>daysOf(...x)));
+ // Cột biểu đồ ghép theo thứ tự trong khoảng: ngày thứ n, tuần thứ n hoặc tháng thứ n.
+ const step=most<=31?'day':most>182||wholeMonths(...spans.v)&&wholeMonths(...spans.prev)?'month':'week',trend=[];
+ const slotOf=(iso,from)=>step==='month'?dateMonth(iso)-dateMonth(from):Math.floor((daysOf(from,iso)-1)/(step==='week'?7:1));
+ for(const [key,[from,to]] of Object.entries(spans)){
+  const target=wholeMonths(from,to);
+  for(let iso=from;iso<=to;iso=offsetDay(iso,1)){
+   const i=slotOf(iso,from);
+   if(!trend[i]){trend[i]=pair(i);trend[i].selected=true}
+   const t=trend[i];if(!t[key+'Span'])t[key+'Span']=[iso,iso];t[key+'Span'][1]=iso;
+  }
+  for(let m=dateMonth(from);m<=dateMonth(to);m++){
+   if(key==='v'&&step==='month')trend[slotOf(dayKey(m,1),dayKey(dateMonth(from),1))].m=m;
+   for(const row of source(m)){
+    if(!refs.p.has(row.p)||!refs.a.has(row.a))continue;
+    const targets=[refs.p.get(row.p)[key],refs.a.get(row.a)[key],refs.c.get(row.c)[key],refs.sku.get(row.sku)[key]];
+    if(target)for(const t of step==='month'?[...targets,trend[m-dateMonth(from)][key]]:targets)for(const k of ['krev','ksold','kguests'])t[k]+=row.v[k];
+    if(!row.v.sold)continue;
+    const slices=facts(row,m);
+    for(let d=1;d<slices.length;d++){
+     const iso=dayKey(m,d);if(!slices[d]||iso<from||iso>to)continue;
+     add(trend[slotOf(iso,from)][key],slices[d]);for(const t of targets)add(t,slices[d]);
+    }
+   }
+  }
+ }
+ for(const t of trend)t.noPrior=!t.prevSpan;
+ return {...applyTargets(summarize(group,trend)),step};
 }
 function dailyReport(){
  const p=picked('p'),c=picked('c'),a=picked('a').filter(i=>c.includes(byAgent[i]));
@@ -462,11 +512,13 @@ function dailyReport(){
  return applyTargets(summarize(group,trend))
 }
 function periodName(){
- let {s,e,time}=state;
- if(daily())return state.from===state.to?'Ngày '+displayDay(state.from):rangeStr();
+ // Khi so với khoảng tự chọn, tên kỳ vẫn theo cách người dùng đã chọn (tháng, quý, năm…).
+ let {s,e,time,from,to}=state.cmp?state.back:state;
+ if(time==='day')return from===to?'Ngày '+displayDay(from):spanStr(from,to);
  return time==='year'?'Năm '+year(e):time==='month'?'Tháng '+ym(e):time==='quarter'?'Quý '+Math.ceil(month(e)/3)+'/'+year(e):ym(s)+' – '+ym(e)
 }
 function rangeStr(prev=false){
+ if(state.cmp){const [a,b]=prev?state.cmp:bounds();return displayDay(a)+(a===b?'':' – '+displayDay(b))}
  if(daily()){const [a,b]=prev?bounds().map(priorDate):bounds();return displayDay(a)+(a===b?'':' – '+displayDay(b))}
  const {s,e}=state,d=prev?12:0;
  return '01/'+ym(s-d)+' – '+two(e===end?refDay:last(e-d))+'/'+ym(e-d)
@@ -567,6 +619,7 @@ function pair(id){return {id,v:blank(),prev:blank()}}
 function append(to,from){add(to.v,from.v);add(to.prev,from.prev)}
 const sumrows=rows=>{const r=pair('all');for(const x of rows)append(r,x);return r};
 function report(){
+ if(state.cmp)return rangeReport();
  if(daily())return dailyReport();
  const {s,e,view}=state,p=picked('p'),a=picked('a'),c=picked('c'),aa=a.filter(i=>c.includes(byAgent[i]));
  const group={p:p.map(pair),a:aa.map(pair),c:c.map(pair),sku:p.flatMap(i=>[0,1,2].map(j=>pair(i*3+j)))};
@@ -596,7 +649,7 @@ function summarize(group,trend){
 }
 
 function applyTargets(result) {
- if(daily())return result;
+ if(!kpiOn())return result;
  const rows=JSON.parse(localStorage.getItem('after-sale-sun-bkd-she-target-v2')||'[]');
  const ps=picked('p'), cs=picked('c'), aa=picked('a').filter(a=>cs.includes(byAgent[a]));
  const atUnit=state.view==='unit';
@@ -606,7 +659,7 @@ function applyTargets(result) {
    const entry=subjects.find(x=>x.id===q.id);
    if(!entry || (atUnit?(q.c===-1?cs.length!==allowed('c').length:cs.length!==1||cs[0]!==q.c):(q.park===-1?ps.length!==allowed('p').length:ps.length!==1||ps[0]!==q.park))) continue;
    const monthdata=source(q.m).filter(x=>ps.includes(x.p)&&aa.includes(x.a)&&(atUnit?x.p===q.id:x.a===q.id));
-   const slot=result.trend.find(t=>t.id===q.m);
+   const slot=result.trend.find(t=>(state.cmp?t.m:t.id)===q.m);
    for (const k of ['krev','kguests','ksold']) {
      if(q[k]===null || q[k]===undefined)continue;
      const diff=q[k]-monthdata.reduce((v,x)=>v+x.v[k],0);
@@ -625,7 +678,7 @@ const yoy=(a,b)=>b?(a/b-1):null;
 const growth=(x,b)=>b?((x>=b?'+':'−')+pct(Math.abs(x/b-1))):'—';
 const barrier=x=>x.v.rev<x.v.krev;
 function sign(x,isPoint=false,rev=false){
- if(x==null)return '<span class="tiny">Chưa có cùng kỳ</span>';
+ if(x==null)return '<span class="tiny">'+(state.cmp?'Kỳ so sánh không có số':'Chưa có cùng kỳ')+'</span>';
  let up=x>0, flat=Math.abs(x)<.0005;
  return `<span class="trend ${flat?'':(up!==rev?'up':'down')}">${flat?'':ic(up?'inc':'dec',15)}${flat?'':up?'+':'−'}${num(flat?0:Math.abs(x)*100,1)}${isPoint?' điểm %':'%'}</span>`
 }
@@ -633,44 +686,45 @@ function badge(x,y){return !y?'<span class="badge gray">Chưa giao</span>':`<spa
 let data,anchor=null,canvasMode=false,openKind='',currentThink=null;
 const tabs=(act,a,cur)=>'<div class="tabs">'+a.map(([v,n])=>`<button data-action="${act}" data-val="${v}" class="${v===cur?'active':''}" aria-pressed="${v===cur}">${n}</button>`).join('')+'</div>';
 const dot=c=>`<i class="swatch" style="--color:${c}"></i>`;
-const legend=(m=false)=>daily()?'<div class="legend"><span>'+dot('var(--blue)')+'Kỳ này</span><span>'+dot('var(--light)')+'Cùng kỳ năm trước</span></div>':`<div class="legend"><span>${dot('var(--blue)')}Kỳ này${m&&year(state.s)===year(state.e)?' ('+year(state.e)+')':''}</span><span>${dot('var(--light)')}Cùng kỳ${m&&year(state.s)===year(state.e)?' ('+(year(state.e)-1)+')':' năm trước'}</span><span><i class="goal" style="${m?'':'height:13px;width:2px'}"></i>KPI</span></div>`;
+const legend=(m=false)=>state.cmp?`<div class="legend"><span>${dot('var(--blue)')}Kỳ này</span><span>${dot('var(--light)')}Kỳ so sánh</span>${kpiOn()&&(!m||data.step==='month')?`<span><i class="goal" style="${m?'':'height:13px;width:2px'}"></i>KPI kỳ này</span>`:''}</div>`:daily()?'<div class="legend"><span>'+dot('var(--blue)')+'Kỳ này</span><span>'+dot('var(--light)')+'Cùng kỳ năm trước</span></div>':`<div class="legend"><span>${dot('var(--blue)')}Kỳ này${m&&year(state.s)===year(state.e)?' ('+year(state.e)+')':''}</span><span>${dot('var(--light)')}Cùng kỳ${m&&year(state.s)===year(state.e)?' ('+(year(state.e)-1)+')':' năm trước'}</span><span><i class="goal" style="${m?'':'height:13px;width:2px'}"></i>KPI</span></div>`;
 const btn=(k,label,icon,cls='')=>`<button data-pop="${k}" class="filter ${cls}" aria-label="${labels[k]||'Thời gian'} · ${label}" title="${label}">${ic(icon,17)}<span>${label}</span>${ic('down',15)}</button>`;
 function controls(){
  let r=roles[state.role], unit=state.view==='unit';
  $('#role').innerHTML=`<span class="avatar">${r.short}</span><span class="who">${r.title}</span>${ic('down',16)}`;
  $('#mode').innerHTML=`<button data-action="view" data-val="unit" aria-pressed="${unit}" class="${unit?'active':''}">${ic('park',19)}Theo đơn vị</button><button data-action="view" data-val="partner" aria-pressed="${!unit}" class="${unit?'':'active'}">${ic('people',19)}Theo đối tác</button><span class="sync">${ic('clock',15)}Cập nhật 10:21, 14/12/2026</span>`;
- let str=btn('time',periodName(),'cal','time');
+ let str=btn('time',periodName(),'cal','time'+(state.cmp?' on':''));
  for(const k of unit?['p','c']:['a','p','c']){
   const a=picked(k),all=a.length===allowed(k).length;
   let label=all?('Tất cả '+labels[k].toLowerCase()+(k==='p'?' ('+a.length+')':'')):a.length===1?lists[k][a[0]]:a.length+' '+labels[k].toLowerCase();
   str+=btn(k,label,({p:'unit',a:'shop',c:'channel'})[k],all?'':'on');
  }
- str+=`<button class="link" data-action="reset" title="Đặt lại các bộ lọc">${ic('refresh',15)}Đặt lại</button><div class="rangeLabel"><b>${rangeStr()}</b><br>Cùng kỳ ${rangeStr(true)}</div>`;
+ str+=`<button class="link" data-action="reset" title="Đặt lại các bộ lọc">${ic('refresh',15)}Đặt lại</button><div class="rangeLabel"><b>${rangeStr()}</b><br>${state.cmp?'So với':'Cùng kỳ'} ${rangeStr(true)}</div>`;
  $('#filters').innerHTML=str;
 }
 function panelCards(){
  const {tot:{v,prev:b},hit,hasKpi,group}=data,unit=state.view==='unit';
  const card=(label,icon,col,bg,big,delta,bottom,tip)=>`<article class="card" data-tip="${tip}" tabindex="0"><div class="cardtitle"><span class="emblem" style="--ic:${col};--ib:${bg}">${ic(icon,17)}</span>${label}</div><div class="big">${big}</div><div class="change">${delta}</div><div class="cardbottom">${bottom}</div></article>`;
  const val=x=>bill(x).replace(/ (tỷ|tr|đ)$/,' <small>$1</small>');
- const kpi=(x,y,f)=>!daily()&&!y?note('Chưa giao KPI'):daily()?note('KPI theo tháng'):`<div class="row"><span>KPI ${f(y)}</span><strong class="${x>=y?'up':'down'}">${pct(ratio(x,y))}</strong></div><div class="bar"><i class="${x>=y?'up':'low'}" style="width:${Math.min(100,y?x/y*100:0)}%"></i></div>`;
- const yoyLabel=(x,y)=>sign(yoy(x,y))+'<span>so với cùng kỳ</span>',note=t=>`<div class="note">${t}</div>`;
+ const kpi=(x,y,f)=>!kpiOn()?note(state.cmp?'KPI chỉ tính khi kỳ này tròn tháng':'KPI theo tháng'):!y?note('Chưa giao KPI'):`<div class="row"><span>KPI ${f(y)}</span><strong class="${x>=y?'up':'down'}">${pct(ratio(x,y))}</strong></div><div class="bar"><i class="${x>=y?'up':'low'}" style="width:${Math.min(100,y?x/y*100:0)}%"></i></div>`;
+ const yoyLabel=(x,y)=>sign(yoy(x,y))+'<span>'+vsName()+'</span>',note=t=>`<div class="note">${t}</div>`;
  let rate=ratio(v.drop,v.sold),old=ratio(b.drop,b.sold);
  const prevhit=group.a.filter(a=>a.prev.krev&&a.prev.rev>=a.prev.krev).length;
  return '<div class="cards">'+[
  card('Tổng doanh thu','money','#235ccc','#e9f1ff',val(v.rev),yoyLabel(v.rev,b.rev),kpi(v.rev,v.krev,bill),'rev'),
  card('Lượt khách','people','#088878','#e3f7f2',num(v.guests),yoyLabel(v.guests,b.guests),kpi(v.guests,v.kguests,num),'guests'),
  unit?card('Doanh thu SWH','bank','#7651cf','#f1ecff',val(v.swh),yoyLabel(v.swh,b.swh),note(v.rev?pct(v.swh/v.rev)+' tổng doanh thu':'Không phát sinh'),'swh'):
- daily()?card('Đối tác đạt KPI','target','#7446ce','#efeaff','—','<span>Chưa có chỉ tiêu ngày</span>',note('KPI theo tháng'),'hit'):card('Đối tác đạt KPI','target','#7446ce','#efeaff',hit.length+' <small>/ '+hasKpi.length+'</small>',`<span>Cùng kỳ đạt ${prevhit} đối tác</span>`,note(hasKpi.length?pct(hit.length/hasKpi.length)+' đạt KPI doanh thu':'Chưa giao KPI'),'hit'),
+ !kpiOn()?card('Đối tác đạt KPI','target','#7446ce','#efeaff','—','<span>Chưa có chỉ tiêu ngày</span>',note('KPI theo tháng'),'hit'):card('Đối tác đạt KPI','target','#7446ce','#efeaff',hit.length+' <small>/ '+hasKpi.length+'</small>',`<span>${!state.cmp?`Cùng kỳ đạt ${prevhit} đối tác`:wholeMonths(...state.cmp)?`Kỳ so sánh đạt ${prevhit} đối tác`:'Kỳ so sánh không tròn tháng'}</span>`,note(hasKpi.length?pct(hit.length/hasKpi.length)+' đạt KPI doanh thu':'Chưa giao KPI'),'hit'),
  card('Vé bán qua đại lý','ticket','#bf7118','#fff2dc',num(v.agentSold),yoyLabel(v.agentSold,b.agentSold),note('Tổng vé đã bán: '+num(v.sold)),'agentSold'),
- card('Tỷ lệ bỏ vé','percent','#cc4b55','#ffedf0',pct(rate),rate!=null&&old!=null?(Math.abs(rate-old)<.0005?'<span>Ổn định so với cùng kỳ</span>':sign(rate-old,true,true)+'<span>so với cùng kỳ</span>'):'Chưa có dữ liệu',note(num(v.drop)+' vé hết hạn chưa dùng'),'drop')
+ card('Tỷ lệ bỏ vé','percent','#cc4b55','#ffedf0',pct(rate),rate!=null&&old!=null?(Math.abs(rate-old)<.0005?'<span>Ổn định '+vsName()+'</span>':sign(rate-old,true,true)+'<span>'+vsName()+'</span>'):'Chưa có dữ liệu',note(num(v.drop)+' vé hết hạn chưa dùng'),'drop')
  ].join('')+'</div>'
 }
 function trendPanel(k='rev'){
  const guests=k==='guests',day=daily(),one=year(state.s)===year(state.e);
- const title=metName[k]+' theo '+(day?'ngày':'tháng');
- const note=day?(state.from===state.to?'Tháng '+ym(state.s)+' · Nền xanh là ngày đã chọn':state.s===state.e?'Tháng '+ym(state.s):'Ngày/tháng'):one&&state.e-state.s!==11?'Nền xanh là kỳ được chọn':'';
- return `<section class="panel ${guests?'peopleTrend':'cashTrend'}"><div class="chead"><h2>${title}</h2><span class="tiny">Đơn vị: ${guests?'lượt':'tỷ đồng'}</span></div><div class="plotinfo">${legend(true)}${note?'<span class="tiny">'+note+'</span>':''}</div><div class="plot" id="${guests?'guestPlot':'plot'}" aria-label="${title} so với cùng kỳ${day?'':' và KPI'}"></div></section>`
+ const title=metName[k]+' theo '+(state.cmp?{day:'ngày',week:'tuần',month:'tháng'}[data.step]:day?'ngày':'tháng');
+ const note=state.cmp?{day:'Ngày thứ 1, 2, 3… của mỗi kỳ',week:'Mỗi cột gồm 7 ngày, tính từ đầu kỳ',month:'Tháng thứ 1, 2, 3… của mỗi kỳ'}[data.step]:day?(state.from===state.to?'Tháng '+ym(state.s)+' · Nền xanh là ngày đã chọn':state.s===state.e?'Tháng '+ym(state.s):'Ngày/tháng'):one&&state.e-state.s!==11?'Nền xanh là kỳ được chọn':'';
+ return `<section class="panel ${guests?'peopleTrend':'cashTrend'}"><div class="chead"><h2>${title}</h2><span class="tiny">Đơn vị: ${guests?'lượt':'tỷ đồng'}</span></div><div class="plotinfo">${legend(true)}${note?'<span class="tiny">'+note+'</span>':''}</div><div class="plot" id="${guests?'guestPlot':'plot'}" aria-label="${title} ${vsName()}${day?'':' và KPI'}"></div></section>`
 }
+const slotName=q=>({day:'Ngày',week:'Tuần',month:'Tháng'})[data.step]+' thứ '+(q.id+1);
 function drawPlot(){
  const plots=[$('#plot'),$('#guestPlot')];
  if(!plots[0]||!plots[1])return;
@@ -684,7 +738,7 @@ function drawPlot(){
  const bw=Math.min(24,gap*.31),dx=Math.min(1.45,gap*.045);
  plots.forEach((el,index)=>{
   const k=index?'guests':'rev',kk=kpiKey(k),scale=index?1:1e9;
-  const peak=Math.max(index?4:.00001,...points.flatMap(q=>[q.v[k],q.noPrior?0:q.prev[k],day?0:q.v[kk]]).map(n=>n/scale));
+  const peak=Math.max(index?4:.00001,...points.flatMap(q=>[q.v[k],q.noPrior?0:q.prev[k],kpiOn()?q.v[kk]:0]).map(n=>n/scale));
   const m=10**Math.floor(Math.log10(peak/4)),unit=[1,1.25,1.5,2,2.5,3,4,5,6,8,10].map(x=>x*m).find(v=>v>=peak/4)||10*m;
   const step=index?Math.ceil(unit):unit;
   const y=x=>bottom-x/scale/(step*4)*H;
@@ -694,12 +748,12 @@ function drawPlot(){
    parts.push(`<path d="M${L} ${yy}H${w-R}" stroke="${i?'#e5ebf3':'#dae3ee'}" ${i?'stroke-dasharray="3 3"':''}/><text x="${L-9}" y="${yy+4}" text-anchor="end" font-size="12" fill="#526985">${label}</text>`)
   }
   for(const [i,q] of points.entries()){
-   const x=L+(i+.5)*gap,focus=day?q.selected&&state.from===state.to:q.id>=state.s&&q.id<=state.e&&N>state.e-state.s+1;
-   const tick=day?(cross?displayDay(q.id).slice(0,5):q.id.slice(-2)):(cross?two(month(q.id))+'/'+String(year(q.id)).slice(2):'T'+month(q.id));
-   const label=day?'ngày '+displayDay(q.id):'tháng '+ym(q.id);
+   const x=L+(i+.5)*gap,focus=state.cmp?false:day?q.selected&&state.from===state.to:q.id>=state.s&&q.id<=state.e&&N>state.e-state.s+1;
+   const tick=state.cmp?i+1:day?(cross?displayDay(q.id).slice(0,5):q.id.slice(-2)):(cross?two(month(q.id))+'/'+String(year(q.id)).slice(2):'T'+month(q.id));
+   const label=state.cmp?slotName(q):day?'ngày '+displayDay(q.id):'tháng '+ym(q.id);
    const bar=(pos,n,c,cls)=>`<rect x="${pos}" y="${y(n)}" width="${bw}" height="${Math.max(0,bottom-y(n))}" fill="${c}" class="${cls}" rx="${Math.min(3,bw*.22)}"/>`;
-   const goal=day||!q.v[kk]?'':`<path class="target" d="M${x-bw-dx-1} ${y(q.v[kk])}H${x+bw+dx+1}" stroke="#142a48" stroke-width="2" stroke-linecap="round"/>`;
-   parts.push(`<g class="chartpoint" role="button" tabindex="0" data-index="${i}" aria-label="Xem ${label}, ${metName[k]} ${monet(q.v[k],k)}${index?' lượt':''}" data-action="${day?'oneday':'month'}" data-val="${q.id}" data-tip="${day?'day':'month'}:${i}:${k}"><rect class="shade" x="${x-gap/2}" y="3" height="${bottom-3}" width="${gap}" rx="4" fill="#eaf2ff" opacity="${focus?1:0}"/>${bar(x-bw-dx,q.v[k],index?'#078776':'#2868e5','current')}${q.noPrior?'':bar(x+dx,q.prev[k],index?'#8edace':'#a8cafc','old')}${goal}<text x="${x}" y="${h-8}" text-anchor="middle" font-size="12" font-weight="${focus?700:400}" fill="${focus?'#195ccc':'#526985'}">${tick}</text><rect x="${x-gap/2}" y="0" width="${gap}" height="${h}" fill="transparent"/></g>`);
+   const goal=!kpiOn()||!q.v[kk]?'':`<path class="target" d="M${x-bw-dx-1} ${y(q.v[kk])}H${x+bw+dx+1}" stroke="#142a48" stroke-width="2" stroke-linecap="round"/>`;
+   parts.push(`<g class="chartpoint" role="${state.cmp?'img':'button'}" tabindex="0" ${state.cmp?'style="cursor:default"':''} data-index="${i}" aria-label="${state.cmp?'':'Xem '}${label}, ${metName[k]} ${monet(q.v[k],k)}${index?' lượt':''}" ${state.cmp?'':`data-action="${day?'oneday':'month'}" data-val="${q.id}"`} data-tip="${state.cmp?'slot':day?'day':'month'}:${i}:${k}"><rect class="shade" x="${x-gap/2}" y="3" height="${bottom-3}" width="${gap}" rx="4" fill="#eaf2ff" opacity="${focus?1:0}"/>${bar(x-bw-dx,q.v[k],index?'#078776':'#2868e5','current')}${q.noPrior?'':bar(x+dx,q.prev[k],index?'#8edace':'#a8cafc','old')}${goal}<text x="${x}" y="${h-8}" text-anchor="middle" font-size="12" font-weight="${focus?700:400}" fill="${focus?'#195ccc':'#526985'}">${tick}</text><rect x="${x-gap/2}" y="0" width="${gap}" height="${h}" fill="transparent"/></g>`);
   }
   el.innerHTML=`<svg style="width:${w}px;height:${h}px" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${parts.join('')}</svg>`;
   el.scrollLeft=Math.max(0,L+gap*(first+.5)-width/2);
@@ -728,17 +782,17 @@ function comparison(){
  const k=state.metric,key=kpiKey(k),a=data.details.slice().sort((a,b)=>b.v[k]-a.v[k]),bad=a.filter(x=>x.v[k]<x.v[key]);
  if(!bad.length)state.bad=false;
  const shown=state.bad?bad:a,peak=Math.max(1,...a.flatMap(x=>[x.v[k],x.v[key],x.prev[k]]))*1.02;
- return `<section id="comparison" class="panel comp"><div class="chead"><div class="row" style="flex-wrap:wrap;gap:11px"><h2>So sánh hiệu quả công viên</h2>${daily()?'':bad.length?`<button class="warning ${state.bad?'warnactive':''}" data-action="bad" title="Lọc danh sách công viên chưa đạt KPI" aria-pressed="${state.bad}">${ic('alert',15)}${bad.length}/${a.length} chưa đạt KPI${state.bad?' &nbsp; ×':''}</button>`:`<span class="warning good">${ic('check',14)}${a.length}/${a.length} đạt KPI</span>`}</div>${tabs('metric',[['rev','Doanh thu'],['sold','Vé bán'],['guests','Lượt khách']],k)}</div><div class="compmeta">${legend()}<span class="tiny">${daily()?'Chưa có KPI ngày · Chỉ so sánh cùng kỳ':state.e===end?'Số thực hiện đến 14/12 so với KPI trọn kỳ':'So sánh cùng kỳ năm trước và KPI của kỳ đã chọn'}</span></div>
- <div class="scroll" tabindex="0"><div class="comphead"><span>Công viên</span><span style="text-align:left">${metName[k]}${k==='rev'?' (đồng)':''}</span><span>Thực hiện</span><span>Cùng kỳ</span><span>Thay đổi</span><span>KPI</span><span>Hoàn thành</span></div>
- ${shown.map(x=>`<div class="compbar"><span><b>${parks[x.id]}</b></span><div class="track" data-tip="park:${x.id}" tabindex="0"><div class="now" style="width:${x.v[k]*100/peak}%"></div><div class="old" style="width:${x.prev[k]*100/peak}%"></div>${daily()?'':`<i style="left:${x.v[key]*100/peak}%"></i>`}</div><b>${project(x.v[k],k)}</b><span>${project(x.prev[k],k)}</span>${sign(yoy(x.v[k],x.prev[k]))}<span>${daily()?'—':project(x.v[key],k)}</span><span>${daily()?'—':badge(x.v[k],x.v[key])}</span></div>`).join('')}</div></section>`
+ return `<section id="comparison" class="panel comp"><div class="chead"><div class="row" style="flex-wrap:wrap;gap:11px"><h2>So sánh hiệu quả công viên</h2>${!kpiOn()?'':bad.length?`<button class="warning ${state.bad?'warnactive':''}" data-action="bad" title="Lọc danh sách công viên chưa đạt KPI" aria-pressed="${state.bad}">${ic('alert',15)}${bad.length}/${a.length} chưa đạt KPI${state.bad?' &nbsp; ×':''}</button>`:`<span class="warning good">${ic('check',14)}${a.length}/${a.length} đạt KPI</span>`}</div>${tabs('metric',[['rev','Doanh thu'],['sold','Vé bán'],['guests','Lượt khách']],k)}</div><div class="compmeta">${legend()}<span class="tiny">${state.cmp?(kpiOn()?'KPI của kỳ này'+(state.to===lastDate?', tính trọn tháng 12':''):'KPI chỉ tính khi kỳ này tròn tháng'):daily()?'Chưa có KPI ngày · Chỉ so sánh cùng kỳ':state.e===end?'Số thực hiện đến 14/12 so với KPI trọn kỳ':'So sánh cùng kỳ năm trước và KPI của kỳ đã chọn'}</span></div>
+ <div class="scroll" tabindex="0"><div class="comphead"><span>Công viên</span><span style="text-align:left">${metName[k]}${k==='rev'?' (đồng)':''}</span><span>${state.cmp?'Kỳ này':'Thực hiện'}</span><span>${oldName()}</span><span>Thay đổi</span><span>KPI</span><span>Hoàn thành</span></div>
+ ${shown.map(x=>`<div class="compbar"><span><b>${parks[x.id]}</b></span><div class="track" data-tip="park:${x.id}" tabindex="0"><div class="now" style="width:${x.v[k]*100/peak}%"></div><div class="old" style="width:${x.prev[k]*100/peak}%"></div>${!kpiOn()?'':`<i style="left:${x.v[key]*100/peak}%"></i>`}</div><b>${project(x.v[k],k)}</b><span>${project(x.prev[k],k)}</span>${sign(yoy(x.v[k],x.prev[k]))}<span>${!kpiOn()?'—':project(x.v[key],k)}</span><span>${!kpiOn()?'—':badge(x.v[k],x.v[key])}</span></div>`).join('')}</div></section>`
 }
-const channelCols=['Kênh bán','Khách kỳ này','Khách cùng kỳ','Thay đổi','Tỷ trọng khách','Doanh thu kỳ này','DT cùng kỳ','Thay đổi','Tỷ trọng DT'];
+const channelCols=()=>state.cmp?['Kênh bán','Khách kỳ này','Khách kỳ so sánh','Thay đổi','Tỷ trọng khách','DT kỳ này','DT kỳ so sánh','Thay đổi','Tỷ trọng DT']:['Kênh bán','Khách kỳ này','Khách cùng kỳ','Thay đổi','Tỷ trọng khách','Doanh thu kỳ này','DT cùng kỳ','Thay đổi','Tỷ trọng DT'];
 const share=(x,t,col)=>`${t?`<span class="sbar"><i style="width:${x/t*100}%;background:${col}"></i></span>`:''}${pct(ratio(x,t))}`;
 const rowHtml=(arr,tag='td')=>'<tr>'+arr.map(e=>'<'+tag+'>'+e+'</'+tag+'>').join('')+'</tr>';
 function channelPanel(){
  const tot=data.tot.v;
  const row=({v,prev:b,id},total=false)=>rowHtml([total?'Tổng cộng':`<button class="tname" data-action="channel" data-val="${id}">${dot(color[id])}${channels[id]}</button>`,num(v.guests),num(b.guests),sign(yoy(v.guests,b.guests)),total?'100%':share(v.guests,tot.guests,color[id]),bill(v.rev),bill(b.rev),sign(yoy(v.rev,b.rev)),total?'100%':share(v.rev,tot.rev,color[id])]);
- return `<section id="channels" class="panel tablepanel"><div class="chead"><h2>Kết quả kinh doanh theo kênh bán</h2><span class="tiny">${periodName()} so với cùng kỳ năm trước</span></div><div class="scroll" tabindex="0"><table class="noStick"><thead>${rowHtml(channelCols,'th')}</thead><tbody>${data.mix.map(x=>row(x)).join('')}</tbody><tfoot>${row(data.tot,true)}</tfoot></table></div></section>`
+ return `<section id="channels" class="panel tablepanel"><div class="chead"><h2>Kết quả kinh doanh theo kênh bán</h2><span class="tiny">${state.cmp?'Kỳ này so với kỳ so sánh':periodName()+' so với cùng kỳ năm trước'}</span></div><div class="scroll" tabindex="0"><table class="noStick"><thead>${rowHtml(channelCols(),'th')}</thead><tbody>${data.mix.map(x=>row(x)).join('')}</tbody><tfoot>${row(data.tot,true)}</tfoot></table></div></section>`
 }
 const agentId=i=>i===14?'B2C-WEBAPP':'PTN-'+String(i+1).padStart(4,'0');
 const skuCode=i=>'SW-'+two(1+Math.floor(i/3))+'-'+two(i%3+1);
@@ -752,7 +806,7 @@ function drow(type,x,display=true,total=false){
  const label=total?'<b>Tổng cộng</b>':`<div class="nameCell">${!unit&&!prod?`<span class="ranknum">${v.rev?data.ag.findIndex(a=>a.id===id)+1:'—'}</span>`:''}<div>${click?`<button class="tname" data-action="${click}" data-val="${id}" title="Lọc theo ${txt}">${txt}</button>`:`<div class="tname">${txt}</div>`}${sub?`<small>${sub}${id===14&&!prod?' • Kênh quy ước':''}</small>`:''}</div></div>`;
  const dr=ratio(v.drop,v.sold),diff=v.swh?v.swh-v.matched:null;
  const f=n=>n===null?'—':display?num(n):n;
- return [display?label:txt,...(!display&&!unit?[sub]:[]),...(prod?[total?'':parks[Math.floor(id/3)]]:[display?'<b>'+num(v.rev)+'</b>':v.rev,daily()?(display?'—':''):f(v.krev),daily()?(display?'—':''):display?badge(v.rev,v.krev):pct(ratio(v.rev,v.krev))]),f(v.sold),f(v.guests),f(v.used),pct(ratio(v.used,v.sold)),display&&dr>=.1?'<span class="bo">'+pct(dr)+'</span>':pct(dr),f(v.unit),...(type==='a'?[]:[f(v.swh)]),f(diff),f(v.sold?Math.round(v.base/v.sold):null),...(prod?[]:[fmtdate(v.first),fmtdate(v.last)])];
+ return [display?label:txt,...(!display&&!unit?[sub]:[]),...(prod?[total?'':parks[Math.floor(id/3)]]:[display?'<b>'+num(v.rev)+'</b>':v.rev,!kpiOn()?(display?'—':''):f(v.krev),!kpiOn()?(display?'—':''):display?badge(v.rev,v.krev):pct(ratio(v.rev,v.krev))]),f(v.sold),f(v.guests),f(v.used),pct(ratio(v.used,v.sold)),display&&dr>=.1?'<span class="bo">'+pct(dr)+'</span>':pct(dr),f(v.unit),...(type==='a'?[]:[f(v.swh)]),f(diff),f(v.sold?Math.round(v.base/v.sold):null),...(prod?[]:[fmtdate(v.first),fmtdate(v.last)])];
 }
 function detailPanel(type){
  const d=data,unit=type==='p',prod=type==='sku',list=unit?d.details:prod?d.prods:[...d.ag,...d.group.a.filter(x=>!x.v.rev)],base=d.agentBase.length,active=d.ag.filter(x=>x.id!==14).length;
@@ -761,13 +815,20 @@ function detailPanel(type){
  const title=unit?list.length+' công viên':prod?list.length+' sản phẩm':base?active+'/'+base+' đại lý có doanh thu':'Kênh B2C Web/App';
  return `<section class="panel tablepanel" id="detail-${type}"><div class="chead"><div><h2>${label}</h2><p>${subtitle}</p></div><div class="row" style="gap:14px"><b style="font-size:.875rem">${title}</b><button class="btn" data-action="tablecsv" data-val="${type}">${ic('download',15)}CSV</button></div></div><div class="scroll" tabindex="0"><table><thead>${rowHtml(detailCols(type),'th')}</thead><tbody>${list.map(x=>rowHtml(drow(type,x))).join('')}</tbody><tfoot>${rowHtml(drow(type,d.tot,true,true))}</tfoot></table></div>${!prod?`<div class="below">Tô đỏ tỷ lệ bỏ vé từ 10%. Chênh lệch bằng doanh thu SWH trừ tiền ĐVTV của cùng tập vé booking. Dấu “—” nghĩa là không có booking để đối soát. <b>Đơn vị tiền tệ là đồng.</b></div>`:''}</section>`
 }
+// Hai khoảng lệch số ngày thì so tổng dễ hiểu nhầm, nên thêm số bình quân mỗi ngày.
+function cmpNote(){
+ if(!state.cmp)return '';
+ const n1=daysOf(state.from,state.to),n2=daysOf(...state.cmp),{v,prev}=data.tot;if(n1===n2)return '';
+ const one=(t,k,f)=>`<span>${t} <b>${f(v[k]/n1)}</b> so với <b>${f(prev[k]/n2)}</b> ${sign(yoy(v[k]/n1,prev[k]/n2))}</span>`;
+ return `<div class="cmpnote"><span>${ic('info',16)}Kỳ này có ${n1} ngày, kỳ so sánh có ${n2} ngày. Bình quân mỗi ngày:</span>${one('Doanh thu','rev',bill)}${one('Lượt khách','guests',x=>num(x))}</div>`
+}
 function render(){
  hideTip();closePop();data=report();controls();
  $('#raw').disabled=exporting||!data.tot.v.sold;
  $('#raw').title=data.tot.v.sold?'CSV theo từng dòng đơn hàng':'Không có dữ liệu để xuất';
  if(!exporting)$('#rawNotice').hidden=true;
  const unit=state.view==='unit',out=$('#report');
- out.innerHTML=panelCards()+(data.tot.v.rev?`<div class="split pairTrend">${trendPanel('rev')}${trendPanel('guests')}</div>${comparison()}<div class="split byChannel">${mixPanel()}${channelPanel()}</div>${unit?detailPanel('p'):detailPanel('a')+detailPanel('sku')}`:`<section class="panel empty"><h2>Không có giao dịch trong kỳ này</h2><p>Thử chọn kỳ khác hoặc mở rộng phạm vi lọc.</p><button class="link" data-action="reset">Đặt lại bộ lọc</button></section>`);
+ out.innerHTML=cmpNote()+panelCards()+(data.tot.v.rev?`<div class="split pairTrend">${trendPanel('rev')}${trendPanel('guests')}</div>${comparison()}<div class="split byChannel">${mixPanel()}${channelPanel()}</div>${unit?detailPanel('p'):detailPanel('a')+detailPanel('sku')}`:`<section class="panel empty"><h2>Không có giao dịch trong kỳ này</h2><p>Thử chọn kỳ khác hoặc mở rộng phạm vi lọc.</p><button class="link" data-action="reset">Đặt lại bộ lọc</button></section>`);
  drawPlot();
 }
 let staged,scope=[],timeState,retFocus=null;
@@ -776,6 +837,10 @@ function hideTip(){hint.hidden=true;currentThink=null}
 function tipfor(el){
  const [t,i,metric]=el.dataset.tip.split(':'),{v,prev}=data.tot;
  const tip=(l,rows)=>'<b>'+l+'</b>'+rows.map(r=>`<div class="row"><span>${r[0]}</span><strong>${r[1]}</strong></div>`).join('');
+ if(t==='slot'){
+  const r=data.trend[+i],k=metric,kk=kpiKey(k),fmt=n=>monet(n,k)+(k==='guests'?' lượt':''),goal=kpiOn()&&r.v[kk];
+  return tip(metName[k]+' · '+slotName(r),[['Kỳ này: '+(r.vSpan?spanStr(...r.vSpan):'—'),r.vSpan?fmt(r.v[k]):'—'],['Kỳ so sánh: '+(r.prevSpan?spanStr(...r.prevSpan):'—'),r.prevSpan?fmt(r.prev[k]):'—'],['Tăng giảm',r.vSpan&&r.prevSpan?growth(r.v[k],r.prev[k]):'—'],...(goal?[['KPI',fmt(goal)],['Hoàn thành',pct(r.v[k]/goal)]]:[])])
+ }
  if(t==='day'||t==='month'){
   const r=data.trend[+i],k=metric==='guests'?'guests':'rev',kk=kpiKey(k),isDay=t==='day';
   const title=metName[k]+' · '+(isDay?displayDay(r.id):ym(r.id)+(r.id===end?' (14 ngày)':''));
@@ -784,17 +849,17 @@ function tipfor(el){
   if(!isDay)rows.push(['KPI',goal?fmt(goal):'—'],['Hoàn thành',goal?pct(v1/goal):'—']);
   return tip(title,rows)+'<div style="color:#b4d5ff;margin-top:8px">Chọn để xem riêng '+(isDay?'ngày':'tháng')+' này</div>'
  }
- if(daily()&&t==='hit')return 'Chỉ tiêu được nhập trên CRM theo tháng. Không đánh giá mức hoàn thành cho từng ngày.';
+ if(!kpiOn()&&t==='hit')return 'Chỉ tiêu được nhập trên CRM theo tháng. Không đánh giá mức hoàn thành cho từng ngày.';
  if(t==='park'){
   const row=data.details.find(x=>x.id===+i),k=state.metric,kk=kpiKey(k);
-  return tip(parks[+i],[['Thực hiện',monet(row.v[k],k)],['Cùng kỳ',monet(row.prev[k],k)],...(daily()?[]:[['KPI',monet(row.v[kk],k)],['Hoàn thành',pct(ratio(row.v[k],row.v[kk]))]])])
+  return tip(parks[+i],[[state.cmp?'Kỳ này':'Thực hiện',monet(row.v[k],k)],[oldName(),monet(row.prev[k],k)],...(!kpiOn()?[]:[['KPI',monet(row.v[kk],k)],['Hoàn thành',pct(ratio(row.v[k],row.v[kk]))]])])
  }
  if(t==='mix'){let row=data.mix.find(x=>x.id===+i);return tip(channels[i],[['Doanh thu',num(row.v.rev)+' đ'],['Lượt khách',num(row.v.guests)],['Vé bán',num(row.v.sold)]])}
  if(t==='hit')return 'Tính trên các đối tác được giao KPI doanh thu trong kỳ, gồm cả kênh Web/App nếu được giao KPI.';
  if(t==='drop')return 'Số vé hết hạn chưa dùng chia cho số vé đã bán. Vé chưa dùng còn hạn được theo dõi riêng. Mức thay đổi được tính theo điểm phần trăm.';
- if(t==='swh')return tip('Doanh thu qua SWH',[['Kỳ này',num(v.swh)+' đ'],['Cùng kỳ',num(prev.swh)+' đ'],['Tại quầy',num(v.rev-v.swh)+' đ']]);
- if(t==='agentSold')return tip('Vé gốc bán qua đại lý',[['Kỳ này',num(v.agentSold)],['Cùng kỳ',num(prev.agentSold)]])+'Không gồm Web/App và quầy công viên.';
- return tip(metName[t],[['Kỳ này',monet(v[t],t)],['Cùng kỳ',monet(prev[t],t)],...(daily()?[]:[['KPI',monet(v['k'+t],t)]])]);
+ if(t==='swh')return tip('Doanh thu qua SWH',[[nowName(),num(v.swh)+' đ'],[oldName(),num(prev.swh)+' đ'],['Tại quầy',num(v.rev-v.swh)+' đ']]);
+ if(t==='agentSold')return tip('Vé gốc bán qua đại lý',[[nowName(),num(v.agentSold)],[oldName(),num(prev.agentSold)]])+'Không gồm Web/App và quầy công viên.';
+ return tip(metName[t],[[nowName(),monet(v[t],t)],[oldName(),monet(prev[t],t)],...(!kpiOn()?[]:[['KPI',monet(v['k'+t],t)]])]);
 }
 function showTip(el,x,y){
  if(!pop.hidden||!$('#screen').hidden)return;
@@ -818,7 +883,7 @@ function popup(btnEl,k){
  pop.innerHTML='<div class="tbar"><b>Mô phỏng phân quyền</b></div>'+roles.map((r,i)=>`<button class="fullbtn ${i===state.role?'ticked':''}" data-action="role" data-val="${i}"><span class="avatar">${r.short}</span><span><b>${r.title}</b><small>${r.p.length} công viên · ${r.a.filter(a=>a!==15).length} đối tác</small></span>${i===state.role?ic('check'):''}</button>`).join('')+'<div class="tiny" style="margin-top:12px">Mỗi vai trò chỉ xem các đơn vị, đối tác và kênh được phân công trong bản mẫu.</div>';
  }else if(k==='export'){
  pop.innerHTML=[['csv','file','Tải báo cáo CSV'],['print','print','In hoặc lưu PDF'],['offline','download','Tải bản HTML tương tác']].map(([a,i,l])=>`<button class="fullbtn" data-action="${a}">${ic(i,18)}${l}</button>`).join('');
- }else if(k==='time'){timeState={s:state.s,e:state.e,time:state.time,from:daily()?state.from:bounds()[1],to:daily()?state.to:bounds()[1],interval:daily()&&state.from!==state.to};timePanel()}
+ }else if(k==='time'){const p=state.cmp?state.back:state,[a,b]=bounds();timeState={s:p.s,e:p.e,time:p.time,from:a,to:b,two:!!state.cmp,b:state.cmp?[...state.cmp]:before(a,b),bs:dateMonth(state.cmp?.[0]||a),be:dateMonth(state.cmp?.[1]||b),kept:!!state.cmp};timePanel()}
  else{
    scope=allowed(k);staged=new Set(picked(k));
    pop.innerHTML=`<div class="tbar"><b>${labels[k]}</b><span><button class="link" data-action="all">Chọn tất cả</button><button class="link" data-action="none">Bỏ chọn</button></span></div><label class="search">${ic('search',16)}<input id="find" placeholder="Tìm ${labels[k].toLowerCase()}…" autocomplete="off"></label><div class="choices" id="choices"></div><div class="popbottom"><span class="tiny" id="count"></span><button class="btn primary" data-action="apply" id="applyBtn">Áp dụng</button></div>`;choices();
@@ -835,31 +900,44 @@ function choices(){
 function timePanel(){
  const z=timeState,kind=z.time;
  const opt=(v,t,sel)=>`<option value="${v}" ${v===sel?'selected':''}>${t}</option>`;
- const yearSelect=`<label>Năm<select id="yr">${[2026,2025,2024].map(v=>opt(v,v,year(z.e))).join('')}</select></label>`;
  const monthSelect=(id,title,def)=>`<label>${title}<select id="${id}">${Array.from({length:end-first+1},(_,j)=>opt(end-j,ym(end-j),def)).join('')}</select></label>`;
  const top=`<div class="tbar"><b>Kỳ báo cáo</b><button class="link" data-action="current">Tháng này</button></div><div class="timeTabs">${tabs('kind',[['day','Ngày'],['month','Tháng'],['quarter','Quý'],['year','Năm'],['range','Khoảng tháng']],kind)}</div>`;
- if(kind==='day'){
-  const input=(id,label,v)=>`<label>${label}<input id="${id}" type="date" min="${firstDate}" max="${lastDate}" value="${v}" required></label>`;
-  pop.innerHTML=top+`<div class="dayChoices">${[[1,'Ngày mới nhất'],[7,'7 ngày gần nhất'],[30,'30 ngày gần nhất']].map(([v,t])=>`<button data-action="quickDays" data-val="${v}" class="${z.to===lastDate&&z.from===offsetDay(lastDate,1-v)?'sel':''}">${t}</button>`).join('')}</div><label class="dayCheck"><input type="checkbox" id="dayRange" ${z.interval?'checked':''}> Chọn khoảng ngày</label><div class="selectline">${input('ds',z.interval?'Từ ngày':'Ngày xem',z.from)}${z.interval?input('de','Đến ngày',z.to):''}</div><div id="dateline"></div><div id="selerr" role="alert"></div><div class="popbottom"><button class="link" data-action="cancel">Hủy</button><button class="btn primary" data-action="applyTime" id="applyBtn">Áp dụng</button></div>`;
-  setDates();return
- }
- pop.innerHTML=top+`<div class="selectline">${kind==='range'?monthSelect('ms','Từ tháng',z.s)+monthSelect('me','Đến tháng',z.e):kind==='year'?yearSelect:`<label>${kind==='month'?'Tháng':'Quý'}<select id="pr">${Array.from({length:kind==='month'?12:4},(_,i)=>opt(i,kind==='month'?'Tháng '+(i+1):'Quý '+(i+1),kind==='month'?z.e%12:Math.floor(z.e%12/3))).join('')}</select></label>`+yearSelect}</div><div id="selerr"></div><div class="popbottom"><button class="link" data-action="cancel">Hủy</button><button class="btn primary" data-action="applyTime" id="applyBtn">Áp dụng</button></div>`;
+ const input=(id,label,v)=>`<label>${label}<input id="${id}" type="date" min="${firstDate}" max="${lastDate}" value="${v}" required></label>`;
+ // Khoảng so sánh dùng cùng đơn vị với kỳ đang xem: tháng với tháng, quý với quý, năm với năm.
+ const periodPick=(x,s,e)=>`<div class="selectline">${kind==='range'?monthSelect(x+'ms','Từ tháng',s)+monthSelect(x+'me','Đến tháng',e):(kind==='year'?'':`<label>${kind==='month'?'Tháng':'Quý'}<select id="${x}pr">${Array.from({length:kind==='month'?12:4},(_,i)=>opt(i,(kind==='month'?'Tháng ':'Quý ')+(i+1),kind==='month'?e%12:Math.floor(e%12/3))).join('')}</select></label>`)+`<label>Năm<select id="${x}yr">${[2026,2025,2024].map(v=>opt(v,v,year(e))).join('')}</select></label>`}</div>`;
+ const pick=kind==='day'?`<div class="dayChoices">${[[1,'Ngày mới nhất'],[7,'7 ngày gần nhất'],[30,'30 ngày gần nhất']].map(([v,t])=>`<button data-action="quickDays" data-val="${v}" class="${z.to===lastDate&&z.from===offsetDay(lastDate,1-v)?'sel':''}">${t}</button>`).join('')}</div><div class="selectline">${input('ds','Từ ngày',z.from)+input('de','Đến ngày',z.to)}</div>`
+ :periodPick('',z.s,z.e);
+ pop.innerHTML=top+pick+`<div class="cmpwith"><b>So sánh với</b>${tabs('cmpMode',[['year','Cùng kỳ năm trước'],['two','Khoảng tự chọn']],z.two?'two':'year')}${!z.two?'':kind==='day'?`<div class="selectline">${input('cs','Từ ngày',z.b[0])+input('ce','Đến ngày',z.b[1])}</div>`:periodPick('c',z.bs,z.be)}<div id="dateline"></div></div><div id="selerr" role="alert"></div><div class="popbottom"><button class="link" data-action="cancel">Hủy</button><button class="btn primary" data-action="applyTime" id="applyBtn">Áp dụng</button></div>`;
  setDates()
 }
 function setDates(){
- const z=timeState,k=z.time,v=+($('#pr')?.value||0),y=+($('#yr')?.value||2026);
- if(k==='day'){
-  z.from=$('#ds').value;z.to=z.interval?$('#de').value:z.from;
-  const err=!z.from||!z.to?'Vui lòng chọn đủ ngày.':z.from>z.to?'Ngày kết thúc phải từ ngày bắt đầu trở đi.':z.from<firstDate||z.to>lastDate?'Dữ liệu mẫu từ 01/01/2024 đến 14/12/2026.':'';
-  $('#selerr').textContent=err;$('#applyBtn').disabled=!!err;
-  $('#dateline').textContent=err?'':'Cùng kỳ năm trước · '+displayDay(priorDate(z.from))+(z.to===z.from?'':' – '+displayDay(priorDate(z.to)));
-  if(!err){z.s=dateMonth(z.from);z.e=dateMonth(z.to)}
-  return
+ const z=timeState,k=z.time,n=k==='month'?1:k==='quarter'?3:12;
+ const span=x=>{if(k==='range')return [+$('#'+x+'ms').value,+$('#'+x+'me').value];const m=+$('#'+x+'yr').value*12+ +($('#'+x+'pr')?.value||0)*n;return [m,m+n-1]};
+ const days=(a,b)=>[dayKey(a,1),dayKey(b,daysInData(b))];
+ const bad=(a,b)=>!a||!b?'Vui lòng chọn đủ ngày.':a>b?'Ngày kết thúc phải từ ngày bắt đầu trở đi.':a<firstDate||b>lastDate?'Dữ liệu mẫu từ 01/01/2024 đến 14/12/2026.':'';
+ let err='';
+ if(k==='day'){z.from=$('#ds').value;z.to=$('#de').value;err=bad(z.from,z.to);if(!err){z.s=dateMonth(z.from);z.e=dateMonth(z.to)}}
+ else{[z.s,z.e]=span('');err=z.s>z.e?'Tháng kết thúc phải từ tháng bắt đầu trở đi.':''}
+ z.a=k==='day'?[z.from,z.to]:days(z.s,z.e);
+ if(!err&&z.two){
+  // Gợi ý khoảng liền trước cho tới khi người dùng tự sửa khoảng so sánh.
+  if(k==='day'){
+   if(!z.kept){z.b=before(...z.a);$('#cs').value=z.b[0];$('#ce').value=z.b[1]}
+   else z.b=[$('#cs').value,$('#ce').value];
+   err=bad(...z.b)
+  }else{
+   if(!z.kept){
+    const len=z.e-z.s+1,back=z.s-len<first?0:len;z.bs=z.s-back;z.be=z.e-back;
+    if(k==='range'){$('#cms').value=z.bs;$('#cme').value=z.be}
+    else{$('#cyr').value=year(z.be);if($('#cpr'))$('#cpr').value=z.bs%12/n}
+   }else [z.bs,z.be]=span('c');
+   z.b=days(z.bs,z.be);err=z.bs>z.be?'Tháng kết thúc phải từ tháng bắt đầu trở đi.':''
+  }
+  if(err)err='Khoảng so sánh: '+err[0].toLowerCase()+err.slice(1);
  }
- if(k==='range'){z.s=+$('#ms').value;z.e=+$('#me').value}
- else{let n=k==='month'?1:k==='quarter'?3:12;z.s=y*12+v*n;z.e=z.s+n-1}
- $('#selerr').textContent=z.s>z.e?'Tháng kết thúc phải từ tháng bắt đầu trở đi.':'';
- $('#applyBtn').disabled=z.s>z.e;
+ $('#selerr').textContent=err;$('#applyBtn').disabled=!!err;
+ const old=z.two?z.b:k==='day'?z.a.map(priorDate):[dayKey(z.s-12,1),dayKey(z.e-12,z.e===end?refDay:last(z.e-12))];
+ $('#dateline').textContent=err?'':spanStr(...z.a)+' so với '+spanStr(...old)
 }
 function modal(title,content){
  retFocus=document.activeElement;hideTip();closePop();$('#screen').hidden=false;
@@ -873,6 +951,7 @@ function help(){modal('Cách đọc báo cáo',`
 <p><b>Theo đối tác.</b> Tổng doanh thu là phần SWH ghi nhận qua các đối tác đang chọn. Web/App được quy ước là một đối tác B2C. Quầy chỉ có ở góc nhìn đơn vị. Số đại lý phát sinh và vé bán qua đại lý không tính Web/App.</p>
 <p><b>KPI.</b> CRM lưu chỉ tiêu theo tháng. Chế độ Ngày chỉ so sánh với cùng kỳ, không phân bổ KPI tháng xuống ngày. Đạt khi thực hiện từ 100% KPI. Thẻ đối tác đếm số đạt KPI doanh thu trên số được giao, bao gồm đối tác không có giao dịch. Các giá trị KPI phân bổ theo kênh là giả định cho bản mẫu.</p>
 <p><b>Cùng kỳ.</b> So với khoảng tương ứng năm trước. Nếu có tháng 12/2026, chỉ so sánh đến ngày 14 ở cả hai năm. KPI tháng, quý và năm vẫn tính trọn kỳ. Màu đỏ ở kỳ đang chạy cho biết chưa chạm mục tiêu.</p>
+<p><b>So sánh với khoảng tự chọn.</b> Mở ô chọn kỳ, ở mục “So sánh với” chọn “Khoảng tự chọn”. Xem theo ngày thì so với một khoảng ngày; xem theo tháng, quý hoặc năm thì so với tháng, quý hoặc năm khác. Mọi số tăng giảm khi đó là kỳ này so với kỳ so sánh, không còn so với năm trước. KPI chỉ hiện khi kỳ này tròn tháng. Tệp dữ liệu thô lấy theo kỳ này.</p>
 <p><b>Vé bán và lượt khách.</b> Vé bán đếm chuỗi vé gốc. Lượt khách là số lượt khách được ghi nhận theo quy tắc của từng sản phẩm. Giá bình quân lấy theo giá vé gốc của dữ liệu mẫu. Doanh thu có cả nâng cấp.</p>
 <p><b>Bỏ vé.</b> Số vé hết hạn chưa sử dụng chia cho số vé bán. Tỷ lệ từ 10% được tô đỏ. Vé chưa dùng còn hạn không phải vé bỏ.</p>
 <p><b>Chênh lệch.</b> Số tiền SWH trừ số tiền ĐVTV của đúng tập vé qua booking. Cột này dùng để kiểm tra hai nguồn, không thể hiện lợi nhuận.</p>
@@ -1022,15 +1101,15 @@ async function downloadRaw(q){
 }
 
 function csvRows(only=''){
- let rows=[['Báo cáo doanh thu và KPI',state.view==='unit'?'Theo đơn vị':'Theo đối tác','Dữ liệu mẫu'],['Kỳ',rangeStr(),'Cùng kỳ',rangeStr(true)],['Vai trò',roles[state.role].name],...ids.filter(k=>k!=='a'||state.view==='partner').map(k=>[labels[k],picked(k).map(i=>lists[k][i]).join(', ')]),['Đơn vị tiền tệ','VND'],[]],{v,prev:b}=data.tot;
+ let rows=[['Báo cáo doanh thu và KPI',state.view==='unit'?'Theo đơn vị':'Theo đối tác','Dữ liệu mẫu'],[state.cmp?'Kỳ này':'Kỳ',rangeStr(),oldName(),rangeStr(true)],['Vai trò',roles[state.role].name],...ids.filter(k=>k!=='a'||state.view==='partner').map(k=>[labels[k],picked(k).map(i=>lists[k][i]).join(', ')]),['Đơn vị tiền tệ','VND'],[]],{v,prev:b}=data.tot;
  if(!only){
- rows.push(['Chỉ số','Kỳ này','Cùng kỳ','KPI','Hoàn thành'],['Doanh thu',v.rev,b.rev,daily()?'':v.krev,daily()?'':pct(ratio(v.rev,v.krev))],['Lượt khách',v.guests,b.guests,daily()?'':v.kguests,daily()?'':pct(ratio(v.guests,v.kguests))],['Vé bán qua đại lý',v.agentSold,b.agentSold],['Tỷ lệ bỏ vé',pct(ratio(v.drop,v.sold)),pct(ratio(b.drop,b.sold))],state.view==='unit'?['Doanh thu SWH',v.swh,b.swh]:['Đối tác đạt KPI',daily()?'':data.hit.length,'Được giao',daily()?'':data.hasKpi.length],[],[daily()?'Ngày trong kỳ':'Tháng trong kỳ','Doanh thu','Doanh thu cùng kỳ','KPI doanh thu','Lượt khách','Lượt khách cùng kỳ','KPI lượt khách']);
- for(let t of data.trend.filter(t=>daily()?t.selected:t.id>=state.s&&t.id<=state.e))rows.push([daily()?displayDay(t.id):ym(t.id),t.v.rev,t.noPrior?'':t.prev.rev,daily()?'':t.v.krev,t.v.guests,t.noPrior?'':t.prev.guests,daily()?'':t.v.kguests]);
+ rows.push(['Chỉ số',nowName(),oldName(),'KPI','Hoàn thành'],['Doanh thu',v.rev,b.rev,!kpiOn()?'':v.krev,!kpiOn()?'':pct(ratio(v.rev,v.krev))],['Lượt khách',v.guests,b.guests,!kpiOn()?'':v.kguests,!kpiOn()?'':pct(ratio(v.guests,v.kguests))],['Vé bán qua đại lý',v.agentSold,b.agentSold],['Tỷ lệ bỏ vé',pct(ratio(v.drop,v.sold)),pct(ratio(b.drop,b.sold))],state.view==='unit'?['Doanh thu SWH',v.swh,b.swh]:['Đối tác đạt KPI',!kpiOn()?'':data.hit.length,'Được giao',!kpiOn()?'':data.hasKpi.length],[],[state.cmp?'Thứ tự trong khoảng':daily()?'Ngày trong kỳ':'Tháng trong kỳ','Doanh thu'+(state.cmp?' kỳ này':''),'Doanh thu '+oldName().toLowerCase(),'KPI doanh thu','Lượt khách'+(state.cmp?' kỳ này':''),'Lượt khách '+oldName().toLowerCase(),'KPI lượt khách']);
+ for(let t of data.trend.filter(t=>daily()?t.selected:t.id>=state.s&&t.id<=state.e))rows.push([state.cmp?slotName(t):daily()?displayDay(t.id):ym(t.id),t.v.rev,t.noPrior?'':t.prev.rev,!kpiOn()?'':t.v.krev,t.v.guests,t.noPrior?'':t.prev.guests,!kpiOn()?'':t.v.kguests]);
  for(let key of ['rev','sold','guests']){
-  rows.push([],['Công viên',metName[key],'Cùng kỳ','Tăng giảm','KPI','Hoàn thành']);
-  for(let x of data.details)rows.push([parks[x.id],x.v[key],x.prev[key],growth(x.v[key],x.prev[key]),daily()?'':x.v['k'+key],daily()?'':pct(ratio(x.v[key],x.v['k'+key]))])
+  rows.push([],['Công viên',metName[key],oldName(),'Tăng giảm','KPI','Hoàn thành']);
+  for(let x of data.details)rows.push([parks[x.id],x.v[key],x.prev[key],growth(x.v[key],x.prev[key]),!kpiOn()?'':x.v['k'+key],!kpiOn()?'':pct(ratio(x.v[key],x.v['k'+key]))])
  }
- rows.push([],channelCols);
+ rows.push([],channelCols());
  for(let x of data.mix)rows.push([channels[x.id],x.v.guests,x.prev.guests,growth(x.v.guests,x.prev.guests),pct(ratio(x.v.guests,v.guests)),x.v.rev,x.prev.rev,growth(x.v.rev,x.prev.rev),pct(ratio(x.v.rev,v.rev))])
  }
  for(let type of only?[only]:state.view==='unit'?['p']:['a','sku']){
@@ -1056,7 +1135,7 @@ function offline(){
 }
 function applyMulti(k,values){state[k]=values.length===allowed(k).length?[]:values;state.bad=false}
 function reset(){
- Object.assign(state,{s:end-11,e:end,time:'year',a:[],p:[],c:[],metric:'rev',mix:'rev',bad:false})
+ Object.assign(state,{s:end-11,e:end,time:'year',cmp:null,a:[],p:[],c:[],metric:'rev',mix:'rev',bad:false})
 }
 function action(k,val){
  const i=Number(val);
@@ -1075,11 +1154,17 @@ function action(k,val){
  case 'all':for(let id of matches())staged.add(id);choices();return;
  case 'none':staged.clear();choices();return;
  case 'apply':if(!staged.size)return;applyMulti(openKind,Array.from(staged));break;
- case 'quickDays':Object.assign(timeState,{from:offsetDay(lastDate,1-i),to:lastDate,interval:i>1});timePanel();positionPop();return;
+ case 'quickDays':Object.assign(timeState,{from:offsetDay(lastDate,1-i),to:lastDate});timePanel();positionPop();return;
  case 'oneday':Object.assign(state,{time:'day',s:dateMonth(val),e:dateMonth(val),from:val,to:val,bad:false});break;
- case 'kind':timeState.time=val;timePanel();positionPop();return;
- case 'applyTime':setDates();if($('#applyBtn').disabled||timeState.s>timeState.e)return;Object.assign(state,timeState);state.bad=false;break;
- case 'current':state.s=end;state.e=end;state.time='month';state.bad=false;break;
+ case 'cmpMode':timeState.two=val==='two';timePanel();positionPop();return;
+ case 'kind':if(timeState.time!==val)timeState.kept=false;timeState.time=val;timePanel();positionPop();return;
+ case 'applyTime':{
+  setDates();if($('#applyBtn').disabled)return;
+  const {time,s,e,from,to,two,a,b}=timeState,back={time,s,e,from,to};
+  Object.assign(state,back,{cmp:null,bad:false});
+  if(two)Object.assign(state,{back,cmp:b,time:'day',from:a[0],to:a[1]});
+  break}
+ case 'current':state.cmp=null;state.s=end;state.e=end;state.time='month';state.bad=false;break;
  case 'cancel':closePop();return;
  case 'help':help();return;
  case 'access':modal('Phạm vi xem báo cáo','<p>Chọn vai trò ở góc trên bên phải để thử phân quyền.</p><p><b>Lãnh đạo SHE</b> xem cả 9 công viên và toàn bộ đối tác.</p><p><b>Quản lý miền Bắc</b> xem Fansipan Legend, Hạ Long, Sầm Sơn và Cát Bà.</p><p><b>Nhân viên kinh doanh</b> xem 3 công viên và 4 đối tác được giao. Danh sách bộ lọc thay đổi theo vai trò.</p><p class="cue">Các quyền trên chỉ là ví dụ. Khi triển khai, Data Platform cần kiểm tra quyền của tài khoản trước khi trả dữ liệu.</p>');return;
@@ -1102,15 +1187,9 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
  if(e.target.matches('.choice input')){const i=+e.target.value;e.target.checked?staged.add(i):staged.delete(i);syncCount()}
- if(e.target.id==='dayRange'){
-  timeState.interval=e.target.checked;
-  if(!timeState.interval)timeState.to=timeState.from;
-  if(!timeState.to||timeState.to<timeState.from)timeState.to=timeState.from;
-  timePanel();positionPop()
- }
- if(e.target.matches('#pop select,#pop input[type=date]'))setDates();
+ if(e.target.matches('#pop select,#pop input[type=date]')){if(['cms','cme','cpr','cyr'].includes(e.target.id))timeState.kept=true;setDates()}
 });
-document.addEventListener('input',e=>{if(e.target.id==='find')choices();if(e.target.matches('#pop input[type=date]')){setDates();for(let el of $$('.dayChoices .sel'))el.classList.remove('sel')}});
+document.addEventListener('input',e=>{if(e.target.id==='find')choices();if(e.target.matches('#pop input[type=date]')){if(['cs','ce'].includes(e.target.id))timeState.kept=true;setDates();if(['ds','de'].includes(e.target.id))for(let el of $$('.dayChoices .sel'))el.classList.remove('sel')}});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){hideTip();if(!$('#screen').hidden)dismiss();else{let b=anchor;closePop();b?.focus()}}
  if(['Enter',' '].includes(e.key)&&e.target.classList.contains('chartpoint')){e.preventDefault();action(e.target.dataset.action,e.target.dataset.val)}
