@@ -99,3 +99,7 @@
 .op-path .can{cursor:pointer}.op-path .can:hover{color:#1b5fce;text-decoration:underline}
 .op-path .can{cursor:pointer}
 @media(max-width:640px){.filters .ws-seg{max-width:100%;overflow-x:auto}.filters .ws-seg button{white-space:nowrap;flex:none}}
+
+/* Cảnh báo trùng đối tác */
+.dup-box{border:1px solid #efd08c;border-radius:9px;padding:4px 14px;background:#fffaf0;font-size:14px}.dup-row{display:flex;align-items:center;gap:12px;padding:9px 0}.dup-row+.dup-row{border-top:1px solid #f3e3bd}.dup-box small{display:block;margin-top:2px;font-size:13px;color:#5b6b82}.dup-row .btn{flex:none;background:#fff}
+@media(max-width:480px){.dup-row{flex-wrap:wrap;gap:8px}.dup-row .grow{flex-basis:100%}}

@@ -575,58 +575,78 @@ function contactForm(i,p=part){
  function showWarning(){const m=dupe(Object.fromEntries(new FormData($('.drawer'))));$('#dupWarning').innerHTML=m?'<div class="help">Trùng số điện thoại hoặc email với đầu mối tại '+esc(m.name)+'. '+(m===p?'Hãy cập nhật đầu mối đã có.':'Hãy kiểm tra khả năng đầu mối chuyển công ty.'+checkField('Đã xác minh và tiếp tục thêm','verify'))+'</div>':''}
  for(const key of ['phone','email'])$('.drawer [name='+key+']').oninput=showWarning;
 }
+/* Kiểm tra trùng đối tác theo tên, mã số thuế và tên miền */
+const dupLegal=/\b(cong ty|cty|tap doan|tong cong ty|tnhh|mtv|mot thanh vien|co phan|cp|company|co|ltd|limited|jsc|joint stock|llc|inc|corp|corporation|group|private|public|pte|viet nam|vietnam|vn)\b/g
+const dupCommon=new Set('du lich lu hanh dich vu thuong mai dau tu va phat trien xuat nhap khau quoc te toan cau cong nghe truyen thong su kien khach san travel tour tours tourism trading service services international global hotel media event events and the of'.split(' '))
+const dupHosts=['facebook.com','fb.com','zalo.me','gmail.com','google.com','sites.google.com','linkedin.com','instagram.com','youtube.com','tiktok.com','shopee.vn','lazada.vn']
+const dupName=v=>norm(v).replace(/[^a-z0-9]+/g,' ').replace(dupLegal,' ').replace(/\s+/g,' ').trim()
+const dupHost=v=>{const h=domain(String(v||'').replace(/^.*@/,'')).replace(/:\d+$/,'').replace(/\.$/,'');return h.includes('.')&&!dupHosts.includes(h)?h:''}
+function dupNear(a,b){
+ const [s,l]=a.length<b.length?[a,b]:[b,a]
+ if(s.length<4||s.split(' ').every(w=>dupCommon.has(w)))return false
+ if((' '+l+' ').includes(' '+s+' '))return true
+ const x=s.replaceAll(' ',''),y=l.replaceAll(' ','')
+ if(x===y)return true
+ if(x.length<5||y.length-x.length>2)return false
+ let row=[...Array(y.length+1).keys()]
+ for(let i=1;i<=x.length;i++){const next=[i];for(let k=1;k<=y.length;k++)next[k]=Math.min(next[k-1]+1,row[k]+1,row[k-1]+(x[i-1]===y[k-1]?0:1));row=next}
+ return row[y.length]<=(x.length<10?1:2)
+}
+/** Mỗi kết quả gồm hồ sơ và các tiêu chí khớp. Chỉ dùng để cảnh báo, không chặn lưu. */
 function duplicate(f,p){
- const scored=[]
+ const names=[f.legal,f.name].map(dupName).filter(x=>x.length>=2),tax=bare(f.tax),host=dupHost(f.web),found=[]
  for(const x of db.partners){
  if(x===p)continue
- const matches=[]
- if(f.tax&&bare(f.tax)===bare(x.tax||'')&&norm(f.country)===norm(x.country))matches.push(['Mã số thuế',100])
- if(f.tax&&bare(f.tax)===bare(x.tax||'')&&norm(f.country)!==norm(x.country))matches.push(['Cùng MST, khác quốc gia',90])
- if(f.web&&domain(f.web)===domain(x.web))matches.push(['Tên miền',95])
- const name=bare(f.legal||f.name).replace(/^(congty|cty)(cophan|tnhh|cp)?/,'')
- if(name.length>=3)for(const key of [x.legal,x.name]){
- const ref=bare(key).replace(/^(congty|cty)(cophan|tnhh|cp)?/,'')
- if(ref===name){matches.push(['Tên đối tác',100]);break}
- if(name.length>=4&&(ref.includes(name)||name.includes(ref))){matches.push(['Tên gần giống',Math.min(99,Math.round(100*Math.min(ref.length,name.length)/Math.max(ref.length,name.length)))]);break}
+ const m=[],own=bare(x.tax),web=dupHost(x.web);let score=0
+ if(tax&&own&&tax===own){m.push('mã số thuế');score+=100}
+ else if(/^\d{10}(\d{3})?$/.test(tax)&&/^\d{10}(\d{3})?$/.test(own)&&tax.slice(0,10)===own.slice(0,10)){m.push('mã số thuế gốc');score+=60}
+ if(host&&web&&(host===web||host.endsWith('.'+web)||web.endsWith('.'+host))){m.push('tên miền');score+=50}
+ const refs=[x.legal,x.name].map(dupName).filter(Boolean)
+ if(names.some(n=>refs.includes(n))){m.push('tên');score+=40}
+ else if(names.some(n=>refs.some(r=>dupNear(n,r)))){m.push('tên gần giống');score+=20}
+ if(m.length)found.push({p:x,m,score})
  }
- if(f.name&&bare(f.name)===bare(x.name)&&!matches.some(r=>r[0]==='Tên đối tác'))matches.push(['Tên thường gọi',100])
- if(matches.length)scored.push({p:x,m:matches,score:Math.max(...matches.map(x=>x[1]))})
- }
- return scored.sort((a,b)=>b.score-a.score)
+ return found.sort((a,b)=>b.score-a.score)
+}
+function dupBox(list){
+ return list.length?`<div class="dup-box" role="status">${list.slice(0,3).map(({p:x,m})=>`<div class="dup-row"><div class="grow">Trùng ${m.join(', ')} với <b>${esc(x.name)}</b><small>${esc(x.code)} · Người phụ trách: ${esc(x.owner||'—')}</small></div>${allowed(x)?btn('Mở hồ sơ','nav:partner/'+x.id,'','btn compact'):openReq(x)?btn('Xem đề nghị đã gửi','coTab:req','','btn compact'):btn('Gửi đề nghị phối hợp','coAsk:'+x.id,'Handshake','btn compact')}</div>`).join('')}${list.length>3?`<small>và ${list.length-3} đối tác khác</small>`:''}</div>`:''
 }
 function partnerForm(p){
  const o=p||{},fill=p&&!owned(p)
  if(fill&&!granted(p,'fill'))return
  const f=(label,key,kind='text',req=false,wide=false,def='',extra='')=>fill&&o[key]?'':field(label,key,o[key]??def,Array.isArray(kind)&&o[key]&&!kind.some(x=>(Array.isArray(x)?x[0]:x)===o[key])?[o[key],...kind]:kind,req,wide,extra)
- const body=f('Tên pháp lý','legal','text',true,true)+f('Tên thường gọi','name')+f('Mã số thuế','tax')+f('Website','web')+f('Quốc gia','country','text',true,false,'Việt Nam')+'<div class="wide" id="dup"></div>'+
+ const body=f('Tên pháp lý','legal','text',true,true)+f('Tên thường gọi','name')+f('Mã số thuế','tax')+f('Tên miền website','web')+f('Quốc gia','country','text',true,false,'Việt Nam')+'<div class="wide" id="dup"></div>'+
  f('Tỉnh / Thành phố','city')+f('Đại diện pháp luật','rep')+f('Địa chỉ đăng ký','address','text',false,true)+f('Link hồ sơ SharePoint','doc','url',false,true)+
  '<h3 class="subheading">Phân công và hợp tác</h3>'+f('Loại đối tác','category',original.CAT.loaidt,true)+f('Đơn vị thành viên','member','text',false,false)+f('Nhóm ngành','industry',standardOptions(DIR.industry,o.industry),true)+f('Loại hình hợp tác','type',standardOptions(DIR.type,o.type),true)+f('Kênh phân phối','channel',original.CAT.kenh)+f('Thị trường','market',[...original.CAT.thitruong,'Quốc tế','Cả hai'])+f('Nguồn tiếp cận','source',['Sale tự tìm kiếm','Lãnh đạo giới thiệu'])+f('Đơn vị chủ trì','unit','text',true,false,'Ban Kinh doanh SEC')+f('Chủ sở hữu BKD (Sale phụ trách)','owner',mgr?original.USERS.map(u=>u.ten):[p?.owner||ME],true)+f('Nhân sự hỗ trợ','support',['',...original.USERS.map(u=>u.ten).filter(n=>n!==(o.owner||ME))])+directoryFormFields(o,f)
+ let shown='',warned=''
+ // Sửa hồ sơ mà không đổi tên, mã số thuế, quốc gia, tên miền thì không cảnh báo lại.
+ const sameKeys=v=>!!p&&['legal','name','tax','country','web'].every(k=>(v[k]||'')===(p[k]||''))
+ const check=()=>{
+ const v=Object.fromEntries(new FormData($('.drawer'))),html=dupBox(sameKeys(v)?[]:duplicate(v,p))
+ if(html!==shown)$('#dup').innerHTML=shown=html
+ }
  drawer(p?fill?'Bổ sung thông tin':'Cập nhật đối tác':'Thêm đối tác',body,!p?(mgr?'Lưu hồ sơ':'Gửi duyệt'):o.status===draft?(o.reason?'Gửi duyệt lại':'Lưu hồ sơ nháp'):'Lưu thông tin',v=>{
  if((v.signedDate&&v.expiryDate&&v.expiryDate<v.signedDate))return msg('Ngày hết hiệu lực không được trước ngày ký.');
  for(const [k] of directoryFit)if(v[k]!==undefined&&v[k]!==''&&(!hasNumber(v[k],1,5)||!Number.isInteger(+v[k])))return msg('5 FIT phải là số nguyên từ 1 đến 5.');
  for(const [k] of directoryMetric)if(v[k]!==undefined&&v[k]!==''&&(!hasNumber(v[k],0,100)||!Number.isInteger(+v[k])))return msg('Chỉ số đánh giá phải là số nguyên từ 0 đến 100.');
  if(fill){for(let k in v)if(o[k])delete v[k];if(!Object.values(v).some(Boolean))return msg('Vui lòng bổ sung ít nhất một thông tin.')} 
  if(!fill){
- let matches=duplicate(v,p)
- if(matches.some(x=>x.m.some(r=>r[0]==='Mã số thuế')))return msg('Mã số thuế đã có hồ sơ tại quốc gia này. Hãy mở hồ sơ có sẵn hoặc gửi đề nghị phối hợp.')
- if(matches.length&&!v.verified)return msg('Cần kiểm tra và xác nhận hồ sơ tương tự ở phía trên.')
+ const matches=sameKeys(v)?[]:duplicate(v,p)
+ if(!p&&matches.length)warned=' Cảnh báo trùng khi tạo: '+matches.map(x=>x.p.name+' ('+x.m.join(', ')+')').join('; ')+'.'
  v.name=v.name||v.legal
  }
  const rec=p||{id:db.partners.length,code:'PTN-'+String(db.partners.length+1).padStart(4,'0'),contacts:[],logs:[],tasks:[],contracts:[],status:draft}
- if(v.owner&&v.owner===v.support)return msg('Sale chính và hỗ trợ cần là hai người khác nhau.');const wasReturned=!!(p&&p.status===draft&&p.reason);delete v.verified;Object.assign(rec,v);directoryUpdated(rec);if(!p)db.partners.push(rec);if(rec.status===draft)rec.reason=''
+ if(v.owner&&v.owner===v.support)return msg('Sale chính và hỗ trợ cần là hai người khác nhau.');const wasReturned=!!(p&&p.status===draft&&p.reason);Object.assign(rec,v);directoryUpdated(rec);if(!p)db.partners.push(rec);if(rec.status===draft)rec.reason=''
  let auto=false
  if(!p){rec.submittedBy=actor();rec.submittedAt=stamp();if(isLead(actor())){auto=true;rec.status=active;rec.activatedAt=stamp();rec.lastExchange=stamp();rec.approver=actor();rec.approved=stamp();rec.approverName=actor()}else rec.approverName=managerOf(actor())}
  else if(wasReturned){rec.submittedAt=stamp();rec.rem1=rec.rem2=''}
- newLog(rec,p?'Cập nhật hồ sơ':'Tạo hồ sơ đối tác',auto?'Người tạo là cấp quản lý · Hệ thống tự động duyệt.':rec.status===draft?'Hồ sơ chờ '+approverOf(rec)+' duyệt.':'Đã lưu thay đổi thông tin đối tác.')
+ newLog(rec,p?'Cập nhật hồ sơ':'Tạo hồ sơ đối tác',(auto?'Người tạo là cấp quản lý · Hệ thống tự động duyệt.':rec.status===draft?'Hồ sơ chờ '+approverOf(rec)+' duyệt.':'Đã lưu thay đổi thông tin đối tác.')+warned)
  if(!p&&!auto)evPartnerSubmitted(rec);if(wasReturned)evPartnerSubmitted(rec,true)
  done(auto?'Đã tạo và tự động duyệt '+rec.code:rec.status===draft?'Đã gửi '+rec.code+' · Chờ '+approverOf(rec)+' duyệt':'Đã lưu thông tin','partner/'+rec.id+'/info')
  })
  if(!fill){
- const check=()=>{
- const matches=duplicate(Object.fromEntries(new FormData($('.drawer'))),p)
- $('#dup').innerHTML=matches.length?help('<b>Hồ sơ tương tự · Điểm khớp tham khảo</b>'+matches.slice(0,4).map(({p,m,score})=>`<div class="simpleline">${partnerLink(p)} · ${score}% · ${m.map(x=>x[0]).join(', ')} ${!allowed(p)?requestBtn(p):''}</div>`).join('')+(matches.some(x=>x.m.some(r=>r[0]==='Mã số thuế'))?'Mã số thuế đã có hồ sơ. Hãy sử dụng hồ sơ hiện có.':checkField('Đã kiểm tra, đây là pháp nhân khác','verified'))):''
- }
  for(let key of ['legal','name','tax','country','web'])$('.drawer [name='+key+']').oninput=check
+ check()
  }
 }
 function review(p){

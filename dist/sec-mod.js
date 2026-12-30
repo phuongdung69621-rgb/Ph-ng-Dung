@@ -185,15 +185,14 @@ const inDept=n=>managerOf(n)===LEAD
 const myReq=r=>mgr?inDept(r.by):r.by===ME
 const toUs=r=>{const p=get(r.pid);return !!p&&owned(p)&&!myReq(r)}
 const coReqs=()=>db.requests.filter(r=>myReq(r)||toUs(r)||mgr&&r.status===pending).sort((a,b)=>b.at.localeCompare(a.at))
-const keyTag=p=>owned(p)?`<span class="key-mine">${I('UserCheck',14)}${mgr?'Bộ phận tôi':'Tôi phụ trách'}</span>`:`<span class="key-other">${I('LockKeyhole',13)}${mgr?'Bộ phận khác':'Không phụ trách'}</span>`
 const openReq=p=>db.requests.find(r=>r.pid===p.id&&r.status===pending&&r.by===actor())
 function requestBtn(p){return openReq(p)?link('Đã gửi đề nghị','coTab:req'):btn('Đề nghị phối hợp','request:'+p.id,'Handshake','btn compact')}
 const coMatch=p=>!co.q||[p.name,p.legal,p.code,p.tax,p.web].some(x=>bare(x).includes(bare(co.q)))
 function coTable(){
  const ps=db.partners.filter(p=>p.status!==archived&&coMatch(p)&&(co.seg==='all'||(co.seg==='mine')===owned(p))).sort((a,b)=>a.name.localeCompare(b.name,'vi'))
- const row=p=>{const own=owned(p),ok=!own&&allowed(p);return `<tr class="co-row ${own?'mine':'other'}"><td>${own||ok?partnerLink(p):`<b>${esc(p.name)}</b>`}</td><td>${p.code}</td><td>${esc(p.tax||'—')}</td><td>${esc(p.web||'—')}</td><td>${pStatus(p)}</td><td>${keyTag(p)}</td><td>${own?link('Mở hồ sơ','nav:partner/'+p.id):ok?tag('Đã được cấp quyền','good')+' '+link('Mở hồ sơ','nav:partner/'+p.id):requestBtn(p)}</td></tr>`}
- const a=ps.filter(owned),b=ps.filter(p=>!owned(p)),grp=(t,l)=>l.length?`<tr class="co-group"><td colspan="7">${t} · ${l.length}</td></tr>`+l.map(row).join(''):''
- return table(['Tên đối tác','Mã đối tác','Mã số thuế','Tên miền','Trạng thái','Phân loại',''],grp(mgr?'Đối tác bộ phận tôi phụ trách':'Đối tác tôi phụ trách',a)+grp(mgr?'Đối tác bộ phận khác phụ trách':'Đối tác tôi không phụ trách',b))
+ const row=p=>{const own=owned(p),ok=!own&&allowed(p);return `<tr class="co-row ${own?'mine':'other'}"><td>${own||ok?partnerLink(p):`<b>${esc(p.name)}</b>`}</td><td>${p.code}</td><td>${esc(p.tax||'—')}</td><td>${esc(p.web||'—')}</td><td>${own?link('Mở hồ sơ','nav:partner/'+p.id):ok?tag('Đã được cấp quyền','good')+' '+link('Mở hồ sơ','nav:partner/'+p.id):requestBtn(p)}</td></tr>`}
+ const a=ps.filter(owned),b=ps.filter(p=>!owned(p)),grp=(t,l)=>l.length?`<tr class="co-group"><td colspan="5">${t} · ${l.length}</td></tr>`+l.map(row).join(''):''
+ return table(['Tên đối tác','Mã đối tác','Mã số thuế','Tên miền',''],grp(mgr?'Đối tác bộ phận tôi phụ trách':'Đối tác tôi phụ trách',a)+grp(mgr?'Đối tác bộ phận khác phụ trách':'Đối tác tôi không phụ trách',b))
 }
 function coHistory(){
  const rows=coReqs().filter(r=>(!co.st||r.status===co.st)&&(co.dir==='all'||(co.dir==='sent')===myReq(r)))
@@ -346,6 +345,7 @@ function secAction(s){
  case 'warnAll':keep('.dw-body',()=>wsv.cardAll=!wsv.cardAll);break
  case 'editP':partnerForm(p);break
  case 'logFor':logForm(i,p);break
+ case 'coAsk':co.tab='list';co.seg='all';co.q=p.name;if(route!=='requests')addEventListener('hashchange',()=>request(p),{once:true});go('requests');if(route==='requests')request(p);break
  case 'coTab':co.tab=a;route==='requests'?render():go('requests');break
  case 'coSeg':co.seg=a;render();break
  case 'coDir':co.dir=a;render();break
