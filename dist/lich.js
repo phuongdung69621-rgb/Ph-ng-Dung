@@ -11,26 +11,28 @@ const opt0=(t,items)=>[['',t],...items]
 const staff=original.USERS.map(u=>u.ten),deptStaff=()=>staff.filter(n=>managerOf(n)===LEAD)
 const pick=(name,label,val='',items=[],req=false,wide=false)=>field(label,name,val,items.includes(val)||!val||items.some(x=>Array.isArray(x)&&String(x[0])===String(val))?items:[val,...items],req,wide)
 const lvIcon={bad:'CircleAlert',warn:'AlertTriangle',info:'Info'}
-const warnList=(ws,no=false)=>`<div class="ws-warns">${ws.map(w=>`<div class="ws-warn ${w.lv}">${I(lvIcon[w.lv],18)}<div class="grow"><b>${esc(w.t)}</b><p>${no?esc(w.c.no)+' · ':''}${esc(w.d)}</p></div>${btn(w.label,w.act,'','btn compact')}</div>`).join('')}</div>`
+const warnList=(ws,no=false)=>`<div class="ws-warns">${ws.map(w=>`<div class="ws-warn ${w.lv}">${I(lvIcon[w.lv],18)}<div class="grow"><b>${esc(w.t)}</b><p>${no?esc(w.c.no)+' · ':''}${esc(w.d)}</p></div>${w.act?btn(w.label,w.act,'','btn compact'):''}</div>`).join('')}</div>`
 const apptTypes=['Gặp trực tiếp','Họp trực tuyến','Gọi điện','Khảo sát / Chuyến thăm','Đón đoàn','Ký kết','Sự kiện / Hội chợ'],apptIcons=['UsersRound','Video','Phone','MapPin','Plane','FileSignature','Megaphone']
 const jobPriority=['Cao','Trung bình','Thấp']
 
-function wsItems(){
+/** Không truyền đối tác: mục của đối tác mình phụ trách, cùng mục giao cho mình ở đối tác được cấp quyền sửa. */
+function wsItems(one=null){
  const out=[]
- for(const p of db.partners){
-  if(!owned(p)||p.status===draft)continue
-  p.appts.forEach((o,i)=>out.push({key:'appt.'+p.id+'.'+i,kind:'appt',p,o,i,at:o.start,title:o.title,cat:o.type,done:!!(o.done||o.cancelled||o.noshow),st:LH[apptSt(o)][0],src:'Lịch hẹn'}))
-  p.tasks.forEach((o,i)=>out.push({key:'job.'+p.id+'.'+i,kind:'job',p,o,i,at:o.due,title:o.title,cat:workType(o),done:!!o.done,st:taskState(o),src:o.origin||'Thủ công'}))
+ for(const p of one?[one]:db.partners){
+  if(p.status===draft||!(one?allowed(p):mayEdit(p)))continue
+  const on=o=>one||owned(p)||o.owner===actor()
+  p.appts.forEach((o,i)=>on(o)&&out.push({key:'appt.'+p.id+'.'+i,kind:'appt',p,o,i,at:o.start,title:o.title,cat:o.type,done:!!(o.done||o.cancelled||o.noshow),st:LH[apptSt(o)][0],src:'Lịch hẹn'}))
+  p.tasks.forEach((o,i)=>on(o)&&out.push({key:'job.'+p.id+'.'+i,kind:'job',p,o,i,at:o.due,title:o.title,cat:workType(o),done:!!o.done,st:taskState(o),src:o.origin||'Thủ công'}))
  }
  return out.sort((a,b)=>a.done-b.done||a.at.localeCompare(b.at))
 }
 const wsLate=x=>!x.done&&(x.st==='Quá hạn'||x.st==='Quá hạn cập nhật')
-const wsGet=k=>wsItems().find(x=>x.key===k)
+const wsGet=k=>{const p=k?get(k.split('.')[1]):null;return p?wsItems(p).find(x=>x.key===k):undefined}
 const stCls=x=>x.done?(x.st==='Đã hủy'?'':'good'):wsLate(x)?'bad':['Mới','Chờ xác nhận'].includes(x.st)?'warn':'wait'
 const wsIcon=x=>x.kind==='appt'?apptIcons[apptTypes.indexOf(x.cat)]||'CalendarDays':'CheckSquare'
 const wsTime=x=>x.kind==='appt'?clock(x.o.start)+'–'+clock(x.o.end):'Hạn '+clock(x.at)
 function wsRow(x,flat=false){
- const nx=x.done?'':x.kind==='appt'?btn('Ghi kết quả','apptDone:'+x.key,'','btn compact'):btn(x.o.accepted?'Hoàn thành':'Tiếp nhận','taskState:'+x.p.id+':'+x.i,'','btn compact')
+ const nx=x.done||!mayEdit(x.p)?'':x.kind==='appt'?btn('Ghi kết quả','apptDone:'+x.key,'','btn compact'):btn(x.o.accepted?'Hoàn thành':'Tiếp nhận','taskState:'+x.p.id+':'+x.i,'','btn compact')
  return `<div class="ws-item ${x.kind} ${x.done?'done':''} " data-go="wsEdit:${x.key}"><span class="ws-ico" title="${x.kind==='appt'?'Lịch hẹn':'Công việc'}">${I(wsIcon(x),17)}</span><div class="ws-when"><b>${flat?date(x.at).slice(0,5):clock(x.at)}</b><small>${flat?clock(x.at):x.kind==='appt'?'đến '+clock(x.o.end):'hạn chót'}</small></div><div class="grow"><button type="button" class="ws-t" data-go="wsEdit:${x.key}">${esc(x.title)}</button><div class="ws-m"><span>${x.kind==='appt'?'Lịch hẹn':'Công việc'} · ${esc(x.cat)}</span>${flat?'':`<span>${esc(x.p.name)}</span>`}${mgr?`<span>${esc(x.o.owner)}</span>`:''}${x.o.priority==='Cao'&&!x.done?'<span class="red">Ưu tiên cao</span>':''}</div></div>${tag(x.st,stCls(x))}${nx}</div>`
 }
 // Giữ bố cục, màu và nhãn của màn Lịch hẹn gốc (planning/calendar.html); công việc được thêm vào cùng lịch.
@@ -92,7 +94,7 @@ function lhPanel(x){
  ${d==='done'?`<div><span class="lb">Kết quả buổi gặp</span><div class="two"><label class="kq p"><input type="radio" name="kq" value="pass" ${lh.kq==='pass'?'checked':''}><span><b>Pass</b>Còn tiềm năng</span></label><label class="kq f"><input type="radio" name="kq" value="fail" ${lh.kq==='fail'?'checked':''}><span><b>Failed</b>Không còn tiềm năng</span></label></div></div>`+(lh.kq==='pass'?`<div class="two">${sel('lhNext','Bước tiếp theo',['Gửi báo giá','Hẹn gặp lần 2','Đã ký hợp đồng','Chăm sóc thêm'])+inp('lhDue','Hạn thực hiện','date',addDay(DAY,3))}</div>${chk('lhJob','Tạo công việc nhắc bước tiếp theo cho người phụ trách')}`:sel('lhWhy','Lý do không còn tiềm năng',['Giá chưa phù hợp','Đã chọn đối thủ','Chưa có nhu cầu','Không đủ ngân sách','Khác'])):''}
  ${d==='reschedule'?`<div class="two">${inp('lhNewD','Ngày mới','date',addDay(DAY,2))+inp('lhNewT','Giờ mới','time','10:00')}</div>${sel('lhWhy','Lý do dời lịch',['Khách bận đột xuất','Nhân viên bận','Thời tiết / di chuyển','Khác'])}`:''}
  ${d==='noshow'?sel('lhWhy','Lý do khách không đến',['Không liên lạc được','Khách quên lịch','Khách đổi ý','Khác'])+chk('lhJob','Tạo việc gọi lại vào ngày mai'):''}${d==='cancel'?sel('lhWhy','Lý do hủy',['Khách hủy','Trùng lịch','Sai thông tin','Khác']):''}
- <label>Ghi chú<textarea id="lhNote" rows="3" placeholder="Nội dung trao đổi, nhu cầu của khách…"></textarea></label></div><footer>${btn('Hủy','lhClose','','lh-b sm')+btn('Lưu lại','lhSave','','lh-b sm lh-pri')}</footer></div>`
+ ${d==='done'?inp('lhLink','Link cuộc họp / biên bản (không bắt buộc)','url',''):''}<label>Ghi chú<textarea id="lhNote" rows="3" placeholder="Nội dung trao đổi, nhu cầu của khách…"></textarea></label></div><footer>${btn('Hủy','lhClose','','lh-b sm')+btn('Lưu lại','lhSave','','lh-b sm lh-pri')}</footer></div>`
 }
 function lhSave(){
  const x=wsGet(lh.open);if(!x)return
@@ -100,10 +102,11 @@ function lhSave(){
  let t=p.name+' → '+lhOpts.find(y=>y[0]===d)[1]
  if(d==='reschedule'&&(!v('lhNewD')||!v('lhNewT')))return toast('Chọn ngày và giờ mới.')
  if(d==='done'&&lh.kq==='pass'&&$('#lhJob').checked&&!v('lhDue'))return toast('Chọn hạn thực hiện cho công việc.')
+ if(d==='done'&&v('lhLink')&&!isLink(v('lhLink')))return toast(linkError)
  o.done=o.cancelled=o.noshow=false
  if(d==='done'){
   o.done=true;o.result=[lh.kq==='pass'?'Pass, còn tiềm năng':'Failed: '+v('lhWhy'),note].filter(Boolean).join('. ')
-  const k=[2,2,1,3,3,2,2][apptTypes.indexOf(o.type)]??2;p.logs.unshift({at:o.start,title:o.title,body:o.result,by:o.owner,kind:k,contact:o.contact||'',location:k===3?o.place:'',code:getCode('LOG',relatedLogs()),engagementType:typeForKind(k)});p.lastExchange=[p.lastExchange,o.start].filter(Boolean).sort().at(-1)
+  const k=[2,2,1,3,3,2,2][apptTypes.indexOf(o.type)]??2;p.logs.unshift({at:o.start,title:o.title,body:o.result,file:v('lhLink'),by:o.owner,kind:k,contact:o.contact||'',location:k===3?o.place:'',code:getCode('LOG',relatedLogs()),engagementType:typeForKind(k)});p.lastExchange=[p.lastExchange,o.start].filter(Boolean).sort().at(-1)
   if(lh.kq==='pass'&&$('#lhJob').checked){job(v('lhNext')+' · '+p.name,v('lhDue')+'T17:00',v('lhNext')==='Gửi báo giá'?workTypes[1]:workTypes[2]);t+=', đã tạo công việc'}
  }else if(d==='reschedule'){const len=Date.parse(o.end+'Z')-Date.parse(o.start+'Z');o.start=v('lhNewD')+'T'+v('lhNewT');o.end=new Date(Date.parse(o.start+'Z')+len).toISOString().slice(0,16);o.st='pending';o.result='';o.note=[o.note,'Dời lịch: '+v('lhWhy'),note].filter(Boolean).join('. ');lh.sel=lh.cur=o.start.slice(0,10);t='Đã dời lịch '+p.name+' sang '+date(o.start)}
  else if(d==='noshow'||d==='cancel'){o[d==='noshow'?'noshow':'cancelled']=true;o.result=[v('lhWhy'),note].filter(Boolean).join('. ');if(d==='noshow'&&$('#lhJob').checked){job('Gọi lại '+p.name,addDay(DAY,1)+'T10:00',workTypes[0]);t+=', đã tạo việc gọi lại'}}
@@ -146,10 +149,11 @@ function wsForm(kind,o={}){
  const body=k=>field(k==='appt'?'Tiêu đề lịch hẹn':'Tên công việc','title',v.title,'text',true,true)+(k==='appt'
   ?pick('type','Loại lịch hẹn',v.type||apptTypes[0],apptTypes,true)+field('Địa điểm hoặc link họp','place',v.place)+field('Bắt đầu','start',v.start||day+'T14:00','datetime-local',true)+field('Kết thúc','end',v.end||day+'T15:00','datetime-local',true)+pick('remind','Nhắc trước',v.remind||'30',[['0','Không nhắc'],['15','15 phút'],['30','30 phút'],['60','1 giờ'],['1440','1 ngày']])+field('Người tham dự','guests',v.guests)
   :pick('workType','Loại công việc',old?workType(old):o.workType||workTypes[2],workTypes,true)+field('Hạn hoàn thành','due',v.due||day+'T17:00','datetime-local',true)+pick('priority','Ưu tiên',v.priority||'Trung bình',jobPriority)+pick('origin','Nguồn',v.origin||o.origin||'Thủ công',['Thủ công','Lịch hẹn','Trao đổi','Hợp đồng','Cảnh báo','Chỉ đạo giao ban']))+pick('owner','Người phụ trách',v.owner||(mgr?p0?.owner||deptStaff()[0]:ME),mgr?[...new Set([...deptStaff(),...(v.owner?[v.owner]:[])])]:[...new Set([ME,v.owner||ME])],true)+'<div id="wsRel" class="wsrel"></div>'+field('Ghi chú','note',v.note,'textarea',false,true)
+ const locked=!!old&&!canWork(p0)
  const draw=(k,swap=false)=>{
   const nested=dealBack
-  drawer(old?(k==='appt'?'Sửa lịch hẹn':'Sửa công việc'):'Thêm '+(k==='appt'?'lịch hẹn':'công việc'),(old?'':`<div class="wide ws-seg" id="wsSwap"><button type="button" data-k="appt" class="${k==='appt'?'on':''}">${I('CalendarDays',16)} Lịch hẹn</button><button type="button" data-k="job" class="${k==='job'?'on':''}">${I('CheckSquare',16)} Công việc</button></div>`)+pickPartner(p0)+body(k),'Lưu',f=>{
-   const p=p0||(f.pid!==''?get(f.pid):null);if(!canWork(p))return msg('Chọn đối tác bạn đang phụ trách.')
+  drawer(locked?(k==='appt'?'Chi tiết lịch hẹn':'Chi tiết công việc'):old?(k==='appt'?'Sửa lịch hẹn':'Sửa công việc'):'Thêm '+(k==='appt'?'lịch hẹn':'công việc'),(old?'':`<div class="wide ws-seg" id="wsSwap"><button type="button" data-k="appt" class="${k==='appt'?'on':''}">${I('CalendarDays',16)} Lịch hẹn</button><button type="button" data-k="job" class="${k==='job'?'on':''}">${I('CheckSquare',16)} Công việc</button></div>`)+pickPartner(p0)+body(k),locked?'':'Lưu',f=>{
+   const p=p0||(f.pid!==''?get(f.pid):null);if(!canWork(p))return msg('Chọn đối tác bạn phụ trách hoặc được cấp quyền sửa.')
    if(k==='appt'&&f.end<=f.start)return msg('Giờ kết thúc phải sau giờ bắt đầu.')
    delete f.pid;const arr=k==='appt'?p.appts:p.tasks
    if(old)Object.assign(old,f);else arr.push(k==='appt'?{...f,st:'pending'}:{...f,created:flowNow(),done:false})
@@ -158,15 +162,18 @@ function wsForm(kind,o={}){
   if(swap)dealBack=nested
   const rel=()=>{const s=$('.drawer [name=pid]')?.value,p=p0||(s?get(s):null);$('#wsRel').innerHTML=(k==='appt'?pick('contact','Đầu mối đối tác',v.contact||'',opt0('Chưa chọn',(p?.contacts||[]).map(c=>c.name))):'')+(p?oppSelect(p,v.opp||''):'')+pick('contract','Hợp đồng liên quan',v.contract||'',opt0('Không gắn',(p?.contracts||[]).map(c=>c.no)))}
   rel();const s=$('.drawer [name=pid]');if(s)s.onchange=rel
+  if(locked)document.querySelectorAll('.drawer .form :is(input,select,textarea)').forEach(e=>e.disabled=true)
   $('#wsSwap')?.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!==k){v.title=$('.drawer [name=title]').value;v.note=$('.drawer [name=note]').value;draw(b.dataset.k,true)}})
  }
  draw(kind)
 }
 function apptDone(x){
  const {p,o}=x
- drawer('Ghi kết quả lịch hẹn',selectedPartner(p)+help(esc(o.title)+' · '+date(o.start)+' '+clock(o.start))+field('Kết quả','result','','textarea',true,true)+`<div class="wide">${checkField('Ghi vào nhật ký tương tác của đối tác','log',true)}</div><h3 class="subheading">Việc tiếp theo (không bắt buộc)</h3>`+field('Tên công việc','next')+field('Hạn hoàn thành','due',addDay(DAY,1)+'T17:00','datetime-local'),'Lưu kết quả',f=>{
+ drawer('Ghi kết quả lịch hẹn',selectedPartner(p)+help(esc(o.title)+' · '+date(o.start)+' '+clock(o.start))+field('Kết quả','result','','textarea',true,true)+field(logLinkLabel,'file','','url',false,true,'placeholder="https://..."')+`<div class="wide">${checkField('Ghi vào nhật ký tương tác của đối tác','log',true)}</div><h3 class="subheading">Việc tiếp theo (không bắt buộc)</h3>`+field('Tên công việc','next')+field('Hạn hoàn thành','due',addDay(DAY,1)+'T17:00','datetime-local'),'Lưu kết quả',f=>{
+  if(f.file&&!isLink(f.file))return msg(linkError)
+  if(f.file&&!f.log)return msg('Link được lưu trong nhật ký tương tác. Hãy giữ dấu chọn ghi vào nhật ký.')
   o.done=true;o.result=f.result
-  if(f.log){const k=[2,2,1,3,3,2,2][apptTypes.indexOf(o.type)]??2;p.logs.unshift({at:o.start,title:o.title,body:f.result,by:o.owner,kind:k,contact:o.contact||'',location:k===3?o.place:'',code:getCode('LOG',relatedLogs()),engagementType:typeForKind(k)});p.lastExchange=[p.lastExchange,o.start].filter(Boolean).sort().at(-1)}
+  if(f.log){const k=[2,2,1,3,3,2,2][apptTypes.indexOf(o.type)]??2;p.logs.unshift({at:o.start,title:o.title,body:f.result,file:f.file,by:o.owner,kind:k,contact:o.contact||'',location:k===3?o.place:'',code:getCode('LOG',relatedLogs()),engagementType:typeForKind(k)});p.lastExchange=[p.lastExchange,o.start].filter(Boolean).sort().at(-1)}
   if(f.next)p.tasks.push({title:f.next,due:f.due,owner:o.owner,workType:workTypes[2],origin:'Lịch hẹn',priority:'Trung bình',contract:o.contract||'',created:flowNow(),done:false,note:'Từ lịch hẹn: '+o.title})
   done('Đã lưu kết quả'+(f.next?' và tạo công việc tiếp theo':''))
  })

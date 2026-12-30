@@ -72,7 +72,7 @@ function secSeed(){
   // Đề nghị phối hợp mẫu
   const R=(by,pid,at,purpose,status,more={})=>db.requests.push({id:nid(),by,pid,at,purpose,scope:[],status,...more})
   R(huy,0,'2026-12-20T15:10','Phối hợp tổ chức chương trình khuyến mại vé Bà Nà Hills cùng KKday.',pending)
-  R(ME,2,'2026-12-10T09:20','Giới thiệu sản phẩm Fansipan cho tuyến miền Nam của Vietravel.','Đã duyệt',{scope:['info','contacts'],reviewer:LEAD,reviewed:'2026-12-10T14:05'})
+  R(ME,2,'2026-12-10T09:20','Giới thiệu sản phẩm Fansipan cho tuyến miền Nam của Vietravel.','Đã duyệt',{scope:['view'],reviewer:LEAD,reviewed:'2026-12-10T14:05'})
   R(ME,3,'2026-12-03T10:00','Xin đầu mối để mời dự sự kiện.','Từ chối',{reason:'Đã có kế hoạch mời chung từ PKD MN.',reviewer:LEAD,reviewed:'2026-12-04T08:30'})
   // Lịch hẹn mẫu
   const A=(p,title,t,s,e,st,more={})=>p&&(p.appts??=[]).push({title,type:apptTypes[t],start:'2026-12-'+s,end:'2026-12-'+s.slice(0,3)+e,place:t===1?'Phòng họp trực tuyến':t===2?'Điện thoại':'Văn phòng đối tác',owner:p.owner,remind:'30',note:'',st,...more})
@@ -121,7 +121,7 @@ function bpWarn(p){
  const out=[],add=(lv,t,d,act,label)=>out.push({lv,t,d,act,label})
  if(p.status===draft){if(p.reason)add('bad','Hồ sơ bị trả lại',p.reason,'editP:'+p.id,'Bổ sung');return out}
  p.contracts.forEach((c,i)=>{const w=ctWarn(p,c,i).filter(x=>x.lv!=='info')[0];if(w)add(w.lv,c.no+': '+w.t.toLowerCase(),w.d,'contractView:'+p.id+':'+i,'Xem hợp đồng')})
- const late=wsItems().filter(x=>x.p===p&&wsLate(x)),ap=late.filter(x=>x.kind==='appt'),jb=late.filter(x=>x.kind==='job')
+ const late=wsItems(p).filter(wsLate),ap=late.filter(x=>x.kind==='appt'),jb=late.filter(x=>x.kind==='job')
  if(jb.length)add('bad',jb.length+' công việc quá hạn',jb[0].title+', hạn '+date(jb[0].at)+'.','nav:partner/'+p.id+'/work','Xem việc')
  if(ap.length)add('warn',ap.length+' lịch hẹn chưa ghi kết quả',ap[0].title+', '+date(ap[0].at)+'.','nav:partner/'+p.id+'/work','Ghi kết quả')
  const quiet=p.lastExchange?flowDays(p.lastExchange):0
@@ -147,7 +147,7 @@ function listTable(){
  const from=(pageNo-1)*pageSize,items=rows.slice(from,from+pageSize),extra=wideTable?moreCols:[],extraN=extra.reduce((n,g)=>n+g[1].length,0)
  const v=x=>x===''||x==null?'—':esc(x)
  const html=items.map((p,i)=>{
-  const see=granted(p,'info'),own=owned(p),w=own?bpWarn(p):[]
+  const see=allowed(p),own=owned(p),w=own?bpWarn(p):[]
   return `<tr data-go="nav:partner/${p.id}"><td class="one"><label class="row tight"><input type="checkbox" data-pick="${p.id}" aria-label="Chọn ${esc(p.name)}" ${picked.has(p.id)?'checked':''}> ${from+i+1}</label></td><td class="c">${ib(see?'Eye':'LockKeyhole','nav:partner/'+p.id,see?'Xem hồ sơ':'Ngoài phạm vi phụ trách',17)}</td>
   <td>${link(p.code,'nav:partner/'+p.id)}</td>${see?`<td class="legal">${link(esc(p.legal),'nav:partner/'+p.id)}</td><td>${esc(p.name)}</td><td>${v(country2(p.country))}</td><td class="wrapc">${v(p.industry)}</td><td class="wrapc">${v(p.type)}</td><td class="wrapc">${v(p.valueChain)}</td><td class="wrapc">${v(p.project)}</td>`:`<td class="legal scopeNote">${I('LockKeyhole',14)} Ngoài phạm vi</td><td>${esc(p.name)}</td><td colspan="5" class="scopeNote">Gửi đề nghị phối hợp để xem thông tin ${requestBtn(p)}</td>`}
   <td>${pStatus(p)}</td><td>${own?esc(p.owner):'—'}</td><td class="ws-wcell">${w.length?`<div class="ws-inline ${w[0].lv}">${I(lvIcon[w[0].lv],16)}<span>${esc(w[0].t)}</span></div>${w.length>1?`<div class="tiny">và ${w.length-1} cảnh báo khác</div>`:''}`:own?'<span class="ws-none">Không có</span>':'—'}</td>${extra.flatMap(g=>g[1]).map(([,f])=>`<td class="wrapc">${see?v(f(p)):'—'}</td>`).join('')}</tr>`
@@ -175,7 +175,7 @@ function partnerVisits(p){
  return `<section class="card pad">${head('Nhật ký chuyến thăm '+cnt(rows.length),canWork(p)?btn('Ghi nhận chuyến thăm','log:3','MapPin','bp'):'')}${table(['Ngày','Chủ đề','Địa điểm','Nhân sự BKD tham dự','Đại diện đối tác','Kết quả chính','Đánh giá','Bước tiếp theo','Hạn','Biên bản',''],rows.map(({l,i})=>`<tr><td class="one">${date(l.at)}<div class="tiny">${esc(l.code)}</div></td><td>${link(esc(l.title),'logView:'+p.id+':'+i)}</td><td>${esc(l.location||'—')}</td><td>${esc(l.by||'—')}</td><td>${esc(l.partnerAttendees||l.contact||'—')}</td><td style="min-width:220px;white-space:normal">${esc(l.body||'—')}</td><td>${l.rating?tag(l.rating,l.rating==='Tốt'?'good':l.rating==='Cần theo dõi'?'warn':''):'—'}</td><td style="min-width:160px;white-space:normal">${esc(l.next||'—')}</td><td>${date(l.due)}</td><td>${safeUrl(l.file)}</td><td>${canWork(p)?ib('Pencil','logEdit:'+p.id+':'+i,'Chỉnh sửa'):''}</td></tr>`).join(''))}</section>`
 }
 function partnerWork(p){
- const rows=wsItems().filter(x=>x.p===p),can=canWork(p)
+ const rows=wsItems(p),can=canWork(p)
  return `<section class="card pad">${head('Lịch hẹn và công việc '+cnt(rows.filter(x=>!x.done).length),can?'<div class="row wrap">'+btn('Lịch hẹn','wsNew:appt:'+p.id,'CalendarPlus','btn compact')+btn('Công việc','wsNew:job:'+p.id,'Plus','btn compact')+'</div>':'')}${rows.map(x=>wsRow(x,true)).join('')||empty('Chưa có lịch hẹn hoặc công việc.')}</section>`
 }
 
@@ -190,13 +190,13 @@ function requestBtn(p){return openReq(p)?link('Đã gửi đề nghị','coTab:r
 const coMatch=p=>!co.q||[p.name,p.legal,p.code,p.tax,p.web].some(x=>bare(x).includes(bare(co.q)))
 function coTable(){
  const ps=db.partners.filter(p=>p.status!==archived&&coMatch(p)&&(co.seg==='all'||(co.seg==='mine')===owned(p))).sort((a,b)=>a.name.localeCompare(b.name,'vi'))
- const row=p=>{const own=owned(p),ok=!own&&allowed(p);return `<tr class="co-row ${own?'mine':'other'}"><td>${own||ok?partnerLink(p):`<b>${esc(p.name)}</b>`}</td><td>${p.code}</td><td>${esc(p.tax||'—')}</td><td>${esc(p.web||'—')}</td><td>${own?link('Mở hồ sơ','nav:partner/'+p.id):ok?tag('Đã được cấp quyền','good')+' '+link('Mở hồ sơ','nav:partner/'+p.id):requestBtn(p)}</td></tr>`}
+ const row=p=>{const own=owned(p),ok=!own&&allowed(p);return `<tr class="co-row ${own?'mine':'other'}"><td>${own||ok?partnerLink(p):`<b>${esc(p.name)}</b>`}</td><td>${p.code}</td><td>${esc(p.tax||'—')}</td><td>${esc(p.web||'—')}</td><td>${own?link('Mở hồ sơ','nav:partner/'+p.id):ok?tag(share(p)==='edit'?'Được sửa':'Chỉ xem','good')+' '+link('Mở hồ sơ','nav:partner/'+p.id):requestBtn(p)}</td></tr>`}
  const a=ps.filter(owned),b=ps.filter(p=>!owned(p)),grp=(t,l)=>l.length?`<tr class="co-group"><td colspan="5">${t} · ${l.length}</td></tr>`+l.map(row).join(''):''
  return table(['Tên đối tác','Mã đối tác','Mã số thuế','Tên miền',''],grp(mgr?'Đối tác bộ phận tôi phụ trách':'Đối tác tôi phụ trách',a)+grp(mgr?'Đối tác bộ phận khác phụ trách':'Đối tác tôi không phụ trách',b))
 }
 function coHistory(){
  const rows=coReqs().filter(r=>(!co.st||r.status===co.st)&&(co.dir==='all'||(co.dir==='sent')===myReq(r)))
- return table(['Đối tác','Mục đích phối hợp','Người gửi','Ngày gửi','Trạng thái','Kết quả',''],rows.map(r=>{const p=get(r.pid),mine=r.by===actor();return `<tr><td>${allowed(p)?partnerLink(p):`<b>${esc(p.name)}</b>`}<div class="tiny">${p.code}</div></td><td style="min-width:240px;white-space:normal">${esc(r.purpose)}</td><td>${esc(r.by)}<div class="tiny">${myReq(r)?mine?'Tôi gửi':'Bộ phận tôi gửi':'Gửi đến '+(mgr?'bộ phận tôi':'đối tác tôi phụ trách')}</div></td><td class="one">${date(r.at)}<div class="tiny">${clock(r.at)}</div></td><td>${tag(r.status,r.status==='Đã duyệt'?'good':r.status===pending?'warn':'bad')}</td><td style="min-width:180px;white-space:normal">${r.status===pending?'Chờ '+esc(reqApprover(r))+' duyệt':r.status==='Đã duyệt'?'Được cấp: '+r.scope.map(k=>scopeMap[k].toLowerCase()).join(', '):esc(r.reason)}${r.reviewed?`<div class="tiny">${esc(r.reviewer)} · ${date(r.reviewed)}</div>`:''}</td><td>${r.status===pending&&mgr?btn(mine?'Mô phỏng phản hồi':'Xem xét','permitId:'+r.id,'','btn compact'):''}</td></tr>`}).join(''))
+ return table(['Đối tác','Mục đích phối hợp','Người gửi','Ngày gửi','Trạng thái','Kết quả',''],rows.map(r=>{const p=get(r.pid),mine=r.by===actor();return `<tr><td>${allowed(p)?partnerLink(p):`<b>${esc(p.name)}</b>`}<div class="tiny">${p.code}</div></td><td style="min-width:240px;white-space:normal">${esc(r.purpose)}</td><td>${esc(r.by)}<div class="tiny">${myReq(r)?mine?'Tôi gửi':'Bộ phận tôi gửi':'Gửi đến '+(mgr?'bộ phận tôi':'đối tác tôi phụ trách')}</div></td><td class="one">${date(r.at)}<div class="tiny">${clock(r.at)}</div></td><td>${tag(r.status,r.status==='Đã duyệt'?'good':r.status===pending?'warn':'bad')}</td><td style="min-width:180px;white-space:normal">${r.status===pending?'Chờ '+esc(reqApprover(r))+' duyệt':r.status==='Đã duyệt'?shareText[reqLevel(r)]:esc(r.reason)}${r.reviewed?`<div class="tiny">${esc(r.reviewer)} · ${date(r.reviewed)}</div>`:''}</td><td>${r.status===pending&&mgr?btn(mine?'Mô phỏng phản hồi':'Xem xét','permitId:'+r.id,'','btn compact'):''}</td></tr>`}).join(''))
 }
 const reqApprover=r=>r.by===LEAD?managerOf(get(r.pid).owner):LEAD
 function requestsPage(){
@@ -209,7 +209,7 @@ function requestsPage(){
 function request(p){
  const others=db.partners.filter(x=>!owned(x)&&x.status!==archived&&!openReq(x))
  if(p&&openReq(p))return toast('Đã có đề nghị đang chờ duyệt cho đối tác này.')
- drawer('Đề nghị phối hợp',(p?selectedPartner(p):field('Đối tác','pid','',[['','Chọn đối tác bạn không phụ trách'],...others.map(x=>[x.id,x.name+' · '+x.code])],true,true))+field('Mục đích phối hợp','purpose','','textarea',true,true,'rows="5" placeholder="Nêu việc cần phối hợp và kết quả mong muốn"')+help('Quản lý xem xét đề nghị và quyết định thông tin được chia sẻ.'),'Gửi đề nghị',f=>{
+ drawer('Đề nghị phối hợp',(p?selectedPartner(p):field('Đối tác','pid','',[['','Chọn đối tác bạn không phụ trách'],...others.map(x=>[x.id,x.name+' · '+x.code])],true,true))+field('Mục đích phối hợp','purpose','','textarea',true,true,'rows="5" placeholder="Nêu việc cần phối hợp và kết quả mong muốn"')+help('Quản lý xem xét và quyết định cho xem hoặc cho sửa hồ sơ.'),'Gửi đề nghị',f=>{
   const r={id:nid(),by:actor(),pid:p?p.id:+f.pid,at:stamp(),purpose:f.purpose,scope:[],status:pending};db.requests.unshift(r);evRequestCreated(r)
   co.tab='req';co.st='';co.dir='all';done('Đã gửi đề nghị phối hợp','requests')
  })
@@ -217,9 +217,8 @@ function request(p){
 function permit(r){
  const p=get(r.pid),who=reqApprover(r)
  const resolve=(ok,reason,scope)=>{Object.assign(r,{status:ok?'Đã duyệt':'Từ chối',reason,reviewer:who,reviewed:stamp()});if(ok)r.scope=scope;evRequestResolved(r);done('Đã cập nhật kết quả phối hợp')}
- drawer(who===actor()?'Xét đề nghị phối hợp':'Mô phỏng phản hồi của '+who,selectedPartner(p)+help(esc(r.by)+' · '+esc(r.purpose))+'<h3 class="subheading">Phạm vi được cấp</h3>'+scopeFields(r.scope.length?r.scope:['info','contacts'],true)+field('Lý do nếu từ chối','reason','','textarea',false,true),'Cấp quyền',f=>{
-  const scope=Object.keys(scopeMap).filter(k=>f[k]);if(!scope.length||f.add&&!f.contacts||f.fill&&!f.info)return msg('Chọn quyền xem phù hợp trước khi cấp quyền bổ sung.')
-  resolve(true,'',scope)
+ drawer(who===actor()?'Xét đề nghị phối hợp':'Mô phỏng phản hồi của '+who,selectedPartner(p)+help(esc(r.by)+' · '+esc(r.purpose))+'<fieldset class="wide share-pick"><legend>Quyền được cấp</legend>'+[['view','Chỉ xem','Xem toàn bộ hồ sơ đối tác, không chỉnh sửa.'],['edit','Được sửa','Xem và cập nhật toàn bộ hồ sơ đối tác.']].map(([k,t,d])=>`<label><input type="radio" name="level" value="${k}" ${k==='view'?'checked':''}><span><b>${t}</b>${d}</span></label>`).join('')+'</fieldset>'+field('Lý do nếu từ chối','reason','','textarea',false,true),'Cấp quyền',f=>{
+  resolve(true,'',f.level==='edit'?['view','edit']:['view'])
  },btn('Từ chối','reject'))
  $('[data-go=reject]').onclick=e=>{e.stopPropagation();const x=$('[name=reason]').value.trim();return x?resolve(false,x):msg('Vui lòng nhập lý do từ chối.')}
 }
@@ -284,7 +283,7 @@ function ctShow(p,c,f){
 const ctRows=(p,c,k)=>ctGroups[k][1].filter(f=>f[0]!=='send_contract_status'||wsv.keys).map(f=>`<div class="frow"><b>${f[1]}${f[3]?' <i class="red">*</i>':''}${wsv.keys?`<span class="ct-key">${f[0]}</span>`:''}</b><span>${ctShow(p,c,f)}</span></div>`).join('')
 function contractPage(p,i){
  const c=p.contracts[i],w=ctWarn(p,c,i),can=canWork(p),n=wsv.ctSide,at=p.id+':'+i,s=ctState(c)
- const rel=wsItems().filter(x=>x.p===p&&(x.o.contract===c.no||x.o.expiryKey===c.no||c.opp&&x.o.opp===c.opp))
+ const rel=wsItems(p).filter(x=>(x.o.contract===c.no||x.o.expiryKey===c.no||c.opp&&x.o.opp===c.opp))
  const cardOf=k=>`<section class="dcard"><header><h4>${ctGroups[k][0]}</h4><div class="tools">${can?ib('Pencil','ctEdit:'+at+':'+k,'Sửa '+ctGroups[k][0].toLowerCase(),16):''}</div></header><div class="cbody">${ctRows(p,c,k)}</div></section>`
  const tabs=[['work','Lịch hẹn & Công việc',rel.length],['pay','Thanh toán',c.payments.length],['hand','Bàn giao'],['notes','Ghi chú',c.notes.length],['hist','Thay đổi gần đây',c.hist.length]]
  const side=n==='pay'?contractPayBlock(p,i):n==='hand'?contractHandoverBlock(p,i)||empty('Chỉ áp dụng cho hợp đồng chính.')
@@ -292,7 +291,7 @@ function contractPage(p,i){
  :n==='hist'?c.hist.map(x=>`<div class="simpleline"><b class="small">${esc(x.text)}</b><div class="tiny">${esc(x.by)} · ${date(x.at)} ${clock(x.at)}</div></div>`).join('')
  :(can?`<div class="row wrap" style="margin-bottom:12px">${btn('Lịch hẹn',`wsNew:appt:${at}`,'CalendarPlus','btn compact')+btn('Công việc',`wsNew:job:${at}`,'Plus','btn compact')}</div>`:'')+(rel.map(x=>wsRow(x,true)).join('')||empty('Chưa có lịch hẹn hoặc công việc gắn với hợp đồng này.'))
  return `<div class="dw-head"><div class="dw-title"><div><div class="row tight wrap"><h1>${esc(c.no)}</h1>${tag(s,ctCls(s))}</div><small>${esc(c.title)} · ${esc(p.name)}</small></div></div><div class="actions">${btn(wsv.keys?'Ẩn khóa trường':'Hiện khóa trường','ctKeys','KeyRound','bo')}${can&&!c.closed&&!c.renewed?btn('Chấm dứt','endContract:'+at,'','bo')+(ctSigned(c)?c.kind==='Hợp đồng'?btn('Ghi nhận tái ký','contract:'+at,'FilePlus2','bp'):'':btn('Cập nhật ký','ctEdit:'+at+':sign','PenLine','bp')):''}${ib('X','ctBack','Đóng hợp đồng',21)}</div></div>
- <div class="dw-body">${w.length?`<section class="card pad ws-topwarn">${head('Cảnh báo '+cnt(w.length),'<span class="tiny">Tự ẩn khi đã xử lý xong</span>')}${warnList(w)}</section>`:`<div class="ws-ok">${I('CircleCheck',17)} Hợp đồng không có cảnh báo.</div>`}
+ <div class="dw-body">${w.length?`<section class="card pad ws-topwarn">${head('Cảnh báo '+cnt(w.length),'<span class="tiny">Tự ẩn khi đã xử lý xong</span>')}${warnList(can?w:w.map(x=>({...x,act:''})))}</section>`:`<div class="ws-ok">${I('CircleCheck',17)} Hợp đồng không có cảnh báo.</div>`}
  ${c.closed?help('Đã chấm dứt · '+esc(c.closed)):''}${c.renewed?help('Đã tái ký bằng '+esc(c.renewed)):''}${c.commit?`<p class="small" style="margin:0 0 14px"><b>Cam kết và điều khoản:</b> ${esc(c.commit)}${c.parent?' · Văn kiện gốc '+esc(c.parent):''}</p>`:''}
  <div class="ws-ct"><div>${['info','sign','term'].map(cardOf).join('')}</div><div>${['value','debt','recv'].map(cardOf).join('')}<section class="card ws-side"><nav>${tabs.map(([k,t,m])=>btn(t+(m?' '+cnt(m):''),'ctSide:'+k,'',n===k?'on':'')).join('')}</nav><div class="pad" style="min-width:0">${side}</div></section></div></div></div>`
 }
@@ -352,7 +351,7 @@ function secAction(s){
  case 'ctTab':wsv.ctTab=a;render();break
  case 'ctKeys':keep('.dw-body',()=>wsv.keys=!wsv.keys);break
  case 'ctSide':keep('.dw-body',()=>wsv.ctSide=a);break
- case 'contractView':if(!p?.contracts[i]||!owned(p))break;wsv.back=route==='partner'?location.hash.slice(1):route==='contracts'&&extra!==''?wsv.back||'contracts':route;wsv.ctSide='work';go('contracts/'+p.id+'/'+i);break
+ case 'contractView':if(!p?.contracts[i]||!allowed(p))break;wsv.back=route==='partner'?location.hash.slice(1):route==='contracts'&&extra!==''?wsv.back||'contracts':route;wsv.ctSide='work';go('contracts/'+p.id+'/'+i);break
  case 'ctBack':go(wsv.back||'contracts');break
  case 'ctEdit':ctEdit(p,i,args[3]);break
  case 'ctRemind':wsForm('job',{p,ci:i,title:'Nhắc ký '+p.contracts[i].no,workType:'Gọi điện',origin:'Hợp đồng',day:addDay(DAY,1)});break

@@ -2,12 +2,12 @@
 const dealStages=crmDeals.STAGES.map((s,i)=>({...s,t:s.m==='SX'?'Dừng theo đuổi':s.t,prob:[10,25,45,70,90,100,100,0][i],color:['#2773e8','#6753d7','#bd6a10','#009388','#3e5cbf','#13815f','#06744c','#c34b51'][i]}))
 const stageOf=k=>[...dealStages,...partnershipStages].find(s=>s.m===k)||dealStages[0],stIdx=k=>k.startsWith("H")?partnershipStages.findIndex(s=>s.m===k):dealStages.findIndex(s=>s.m===k)
 const dealPartner=o=>get(o.pid),dealOpen=o=>!o.closed&&o.buoc!=='SX'
-const dealVisible=o=>!!dealPartner(o)&&owned(dealPartner(o))&&dealPartner(o).status!==draft&&!['Chờ duyệt','Cần bổ sung'].includes(dealPartner(o).status)
-const visibleDeals=(p=null)=>db.opps.filter(o=>(!p||p.id===o.pid)&&dealVisible(o)&&(SALE_FLOW_ON||o.flow==='partner'))
+const dealVisible=(o,see=owned)=>!!dealPartner(o)&&see(dealPartner(o))&&dealPartner(o).status!==draft&&!['Chờ duyệt','Cần bổ sung'].includes(dealPartner(o).status)
+const visibleDeals=(p=null)=>db.opps.filter(o=>(!p||p.id===o.pid)&&dealVisible(o,p?allowed:owned)&&(SALE_FLOW_ON||o.flow==='partner'))
 const canState=o=>!o.closed&&canWork(dealPartner(o))&&dealPartner(o).status===active
 const stateBtn=o=>canState(o)?`<button type="button" class="op-state" data-go="opp:state:${o.id}" title="Bấm để đổi trạng thái">${esc(dealStatus(o))}${I('ChevronDown',13)}</button>`:`<span class="op-sub">${esc(dealStatus(o))}</span>`
 const canDeal=o=>dealOpen(o)&&canWork(dealPartner(o))&&dealPartner(o).status===active
-const byDeal=id=>visibleDeals().find(x=>x.id===id)
+const byDeal=id=>{const o=db.opps.find(x=>x.id===id),p=o&&dealPartner(o);return p?visibleDeals(p).find(x=>x===o):undefined}
 const dealMoney=a=>num(a)+' đ',dealSum=(list,weighted=false)=>list.reduce((n,o)=>n+(weighted?Math.round(o.gt*stageOf(o.buoc).prob/100):o.gt),0)
 const destName=ma=>original.DVTV.find(x=>x.ma===ma)?.ten||ma
 const dealTypes=['Mới','Tái ký','Mở rộng']
@@ -68,11 +68,11 @@ function dealChip(p,id){
 function dealLink(o){return btn(esc(o.ten),'opp:open:'+o.id,'','op-title')}
 function dealSummary(p){
  const list=visibleDeals(p).filter(dealOpen),o=list[0]
- return `<div class="card op-line"><div class="op-line-main"><span class="op-ico">${I('BriefcaseBusiness',19)}</span><div class="grow"><button class="op-label" data-go="nav:partner/${p.id}/opportunities">Cơ hội đang mở · ${list.length}</button>${o?dealLink(o):'<span class="small dim">Chưa có cơ hội đang mở</span>'}</div></div>${o?stageBadge(o)+'<b>'+cash(o.gt)+'</b>':''}${list.length>1?link('Xem tất cả','nav:partner/'+p.id+'/opportunities'):btn('Tạo cơ hội','opp:new:'+p.id,'Plus','btn compact')}</div>`
+ return `<div class="card op-line"><div class="op-line-main"><span class="op-ico">${I('BriefcaseBusiness',19)}</span><div class="grow"><button class="op-label" data-go="nav:partner/${p.id}/opportunities">Cơ hội đang mở · ${list.length}</button>${o?dealLink(o):'<span class="small dim">Chưa có cơ hội đang mở</span>'}</div></div>${o?stageBadge(o)+'<b>'+cash(o.gt)+'</b>':''}${list.length>1?link('Xem tất cả','nav:partner/'+p.id+'/opportunities'):owned(p)||canWork(p)?btn('Tạo cơ hội','opp:new:'+p.id,'Plus','btn compact'):''}</div>`
 }
 function dealPartnerTab(p){
  const list=visibleDeals(p),opened=list.filter(dealOpen)
- return `<section class="card pad">${head('Cơ hội '+cnt(list.length),btn('Tạo cơ hội','opp:new:'+p.id,'Plus','btn primary'))}
+ return `<section class="card pad">${head('Cơ hội '+cnt(list.length),owned(p)||canWork(p)?btn('Tạo cơ hội','opp:new:'+p.id,'Plus','btn primary'):'')}
  <p class="small dim">${opened.length} đang mở · Tổng giá trị dự kiến <b>${cash(dealSum(opened))}</b></p>
  ${list.map(o=>`<article class="op-partner-row" data-go="opp:open:${o.id}"><div class="between wrap"><span class="op-sub">${o.id} · ${esc(o.mode)} · ${esc(o.loai.split(' —')[0])}</span>${stageBadge(o)}</div>
  <div class="between wrap">${dealLink(o)}<b>${dealMoney(o.gt)}</b></div>

@@ -103,3 +103,7 @@
 /* Cảnh báo trùng đối tác */
 .dup-box{border:1px solid #efd08c;border-radius:9px;padding:4px 14px;background:#fffaf0;font-size:14px}.dup-row{display:flex;align-items:center;gap:12px;padding:9px 0}.dup-row+.dup-row{border-top:1px solid #f3e3bd}.dup-box small{display:block;margin-top:2px;font-size:13px;color:#5b6b82}.dup-row .btn{flex:none;background:#fff}
 @media(max-width:480px){.dup-row{flex-wrap:wrap;gap:8px}.dup-row .grow{flex-basis:100%}}
+
+/* Cấp quyền phối hợp, link cuộc họp */
+.share-pick{border:0;padding:0;margin:0;display:grid;gap:8px}.share-pick legend{font-size:14px;font-weight:600;margin-bottom:8px;padding:0}.share-pick label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:11px 13px;cursor:pointer}.share-pick input{width:auto;margin-top:3px}.share-pick b{display:block;margin-bottom:2px}.share-pick span{font-size:14px;color:#5b6b82}.share-pick b{color:var(--ink)}.share-pick label:has(:checked){border-color:#2f7fee;background:#f4f8fe}
+.log-link{gap:14px;margin-top:5px;font-size:13px}.log-link .link{font-size:13px}
