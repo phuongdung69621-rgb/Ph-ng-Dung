@@ -51,7 +51,9 @@ const nid = () => Date.now().toString(36) + (nidSeq++).toString(36)
    ===================================================================== */
 // Module Nhật ký tương tác đang ẩn, nhật ký xem trong chi tiết đối tác. Đổi thành true để hiện lại.
 const LOGS_ON = false
-const navOn = key => (REPORTS_ON || !REPORT_KEYS.includes(key)) && (LOGS_ON || key !== 'interactions')
+/** Module Hệ thống (Danh mục dùng chung). Đặt true để hiện lại. */
+const SYS_ON = false
+const navOn = key => (REPORTS_ON || !REPORT_KEYS.includes(key)) && (LOGS_ON || key !== 'interactions') && (SYS_ON || key !== 'catalog')
 
 /* =====================================================================
    TASK 1 – THANH TOÁN
