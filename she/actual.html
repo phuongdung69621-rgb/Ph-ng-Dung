@@ -274,6 +274,13 @@ select,input[type=month]{appearance:none;border:1px solid #d9e3ef;border-radius:
 .ctrl{flex-wrap:wrap}
 .dayPlot{overflow-x:auto;overflow-y:hidden}
 #rawNotice:empty{display:none}
+.rawDlg{border:0;border-radius:14px;padding:0;width:min(420px,94vw);max-height:min(600px,92vh);color:#193450;box-shadow:0 12px 48px #122c4938;overflow:hidden}.rawDlg[open]{display:flex;flex-direction:column}.rawDlg::backdrop{background:#0f294766}
+.rawTop{display:flex;align-items:center;gap:8px;padding:16px 14px 10px 20px}.rawTop h2{flex:1;font-size:1.06rem}.rawBack{margin-left:-8px}.rawBack .ico{transform:rotate(180deg)}.rawBack:disabled{opacity:.35}
+.rawBody{overflow:auto;flex:1;min-height:0;padding:0 8px 8px}
+.rawRow{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 12px;border:0;border-radius:8px;background:none;color:#193450;font:inherit;font-size:.94rem;text-align:left;cursor:pointer}.rawRow[hidden]{display:none}.rawRow:hover{background:#f3f7fc}.rawRow>span{flex:1}.rawRow>b{flex:0 1 auto;max-width:62%;font-weight:400;color:#5a6d85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rawRow.on>b{color:#165ed1;font-weight:600}.rawRow .ico{color:#8a9bb0;flex:none}.rawRow input[type=checkbox]{width:17px;height:17px;accent-color:#165ed1;flex:none;margin:0}
+.rawBy{display:flex;gap:4px;margin:2px 12px 8px;padding:3px;border-radius:9px;background:#eef2f7}.rawBy label{flex:1;cursor:pointer}.rawBy input{position:absolute;opacity:0}.rawBy span{display:block;text-align:center;padding:7px;border-radius:7px;font-size:.89rem;color:#5a6d85}.rawBy input:checked+span{background:#fff;color:#193450;font-weight:600;box-shadow:0 1px 3px #122c4922}.rawBy input:focus-visible+span{outline:2px solid #165ed1}
+.rawSearch{margin:0 20px 8px}.rawDates{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px 4px}.rawDates label{font-size:.84rem;color:#5a6d85}.rawDates input{display:block;width:100%;margin-top:5px;border:1px solid #d9e3ef;border-radius:8px;padding:8px;font:inherit;font-size:.9rem;color:#193450}#rawErr{color:#b93743;font-size:.86rem;padding:4px 12px 0}
+.rawFoot{display:flex;align-items:center;gap:14px;padding:12px 20px 16px;border-top:1px solid #edf1f6;font-size:.9rem;color:#5a6d85}.rawFoot>span{flex:1}.rawFoot b{color:#193450}.rawFoot .primary:disabled{opacity:.45;cursor:not-allowed}.rawDone p{padding:0 20px 18px;color:#5a6d85;font-size:.93rem}
 @media(max-width:950px){.ctrl .rangeLabel{display:block;grid-column:1/-1;text-align:left;margin:0}.ctrl .rangeLabel br{display:none}.ctrl .rangeLabel b{margin-right:12px}}
 @media(max-width:650px){.hrow{flex-wrap:wrap}.ctrl .rangeLabel br{display:block}.ctrl .filter.time{grid-column:1/-1}.act #raw{width:auto;padding:0 9px;font-size:.8rem}.longRaw{display:none}#pop .timeTabs .tabs{grid-template-columns:repeat(4,1fr)}#pop .timeTabs button:last-child{grid-column:1/-1}.selectline input[type=date]{padding:8px 3px;font-size:.8rem}.dayChoices button{font-size:.78rem;padding:4px 6px}}
 @media(min-width:651px){.shortRaw{display:none}}
@@ -307,7 +314,7 @@ select,input[type=month]{appearance:none;border:1px solid #d9e3ef;border-radius:
 <body>
 <header><div class="wrap top"><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#1448a7"/><path d="M6 22a12 12 0 0 1 24 0Z" fill="#ffc543"/><path d="M7 25h22M11 29h14" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><strong>SHE</strong><i class="sep"></i><span class="crumb">Ban Kinh doanh</span><span class="subicon" id="bricon"></span><span class="sub">Vui chơi giải trí</span></div><div class="meta"><span class="demo">Dữ liệu mẫu</span><button class="circle" aria-label="Phạm vi xem báo cáo" title="Phạm vi xem báo cáo" data-action="access" id="help"></button><button class="role" id="role" data-pop="role" aria-label="Thay đổi vai trò mô phỏng"></button></div></div></header>
 <main class="wrap">
-<div class="hrow"><h1>Doanh thu &amp; KPI</h1><div class="act"><button class="btn" data-action="help" id="guide" title="Giải thích chỉ số"></button><button class="btn" id="raw" data-action="raw" aria-label="Xuất dữ liệu thô" title="Tải CSV theo ngày, công viên, kênh, đối tác và sản phẩm"></button>
+<div class="hrow"><h1>Doanh thu &amp; KPI</h1><div class="act"><button class="btn" data-action="help" id="guide" title="Giải thích chỉ số"></button><button class="btn" id="raw" data-action="raw" aria-label="Xuất dữ liệu thô" title="Tải CSV theo từng dòng đơn hàng"></button>
 <button class="btn primary" data-pop="export" id="export" title="Xuất báo cáo"></button></div></div>
 <nav class="viewtabs" aria-label="Chế độ xem" id="mode"></nav>
 <div class="ctrl" id="filters"></div>
@@ -757,7 +764,7 @@ function detailPanel(type){
 function render(){
  hideTip();closePop();data=report();controls();
  $('#raw').disabled=exporting||!data.tot.v.sold;
- $('#raw').title=data.tot.v.sold?'CSV theo ngày, công viên, kênh, đối tác và sản phẩm':'Không có dữ liệu để xuất';
+ $('#raw').title=data.tot.v.sold?'CSV theo từng dòng đơn hàng':'Không có dữ liệu để xuất';
  if(!exporting)$('#rawNotice').hidden=true;
  const unit=state.view==='unit',out=$('#report');
  out.innerHTML=panelCards()+(data.tot.v.rev?`<div class="split pairTrend">${trendPanel('rev')}${trendPanel('guests')}</div>${comparison()}<div class="split byChannel">${mixPanel()}${channelPanel()}</div>${unit?detailPanel('p'):detailPanel('a')+detailPanel('sku')}`:`<section class="panel empty"><h2>Không có giao dịch trong kỳ này</h2><p>Thử chọn kỳ khác hoặc mở rộng phạm vi lọc.</p><button class="link" data-action="reset">Đặt lại bộ lọc</button></section>`);
@@ -869,23 +876,35 @@ function help(){modal('Cách đọc báo cáo',`
 <p><b>Vé bán và lượt khách.</b> Vé bán đếm chuỗi vé gốc. Lượt khách là số lượt khách được ghi nhận theo quy tắc của từng sản phẩm. Giá bình quân lấy theo giá vé gốc của dữ liệu mẫu. Doanh thu có cả nâng cấp.</p>
 <p><b>Bỏ vé.</b> Số vé hết hạn chưa sử dụng chia cho số vé bán. Tỷ lệ từ 10% được tô đỏ. Vé chưa dùng còn hạn không phải vé bỏ.</p>
 <p><b>Chênh lệch.</b> Số tiền SWH trừ số tiền ĐVTV của đúng tập vé qua booking. Cột này dùng để kiểm tra hai nguồn, không thể hiện lợi nhuận.</p>
-<p><b>Xuất dữ liệu thô.</b> Tệp CSV gồm các dòng phát sinh trong kỳ đang xem theo ngày, công viên, đối tác, kênh và sản phẩm. Tiền tính bằng đồng. Tệp chỉ gồm số thực hiện, không kèm KPI hay dòng tổng.</p>
+<p><b>Xuất dữ liệu thô.</b> Tệp CSV theo mẫu 49 cột, mỗi dòng là một dòng hàng của đơn bán qua booking. Có thể lọc theo ngày bán hoặc ngày sử dụng vé, công viên, nhóm vé, sản phẩm, kênh, đối tác và hình thức thanh toán. Tệp không gồm doanh thu tại quầy. Bản mẫu gộp mỗi ngày, đối tác và sản phẩm thành một dòng.</p>
 <p><b>Dữ liệu thực tế.</b> Khi kết nối, Data Platform cần kiểm tra quyền theo tài khoản cho cả danh mục bộ lọc và các truy vấn. Bản mẫu chưa kết nối API và chỉ mô phỏng các quyền này.</p>`)}
 function saveFile(name,blob){let a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
-const rawFields=['report_date','park_id','park_name','channel_id','channel_name','partner_id','partner_name','partner_type','product_id','product_name','sold_count','agency_sold_count','guest_count','used_count','expired_unused','revenue','swh_revenue','gate_revenue','unit_revenue','matched_unit_amt','base_ticket_revenue','has_booking'];
+// Tệp thô theo mẫu yêu cầu: 49 cột, mỗi dòng là một dòng hàng của đơn bán. Giữ đúng tên và thứ tự cột.
+const rawFields=["Reject","Order Quantity","Amount","Material Description","Overall Delivery Status Name","Ref. Doc.","Payment name","Sold-To","BP Long Name","Item SO","Material","Item description","Ngày chọn bắt đầu đi","Hiệu lực vé đến ngày","Tên khán đài","Batch","Created On","Time","Material Group name","Plant","Plant name","Sloc name","Sales Unit","Net Price","Net Value","Currency","Called BN date","Called BN time","Tax Amount","Material Group 1","MG 2 name","Distribution Channel","Dis.Channel name","Name of the order","Telephone order","Email order","Payment On","Payment Time","Message","Delivery Status Name","Reason for Rejection of Sales Documents","Sold-To Party","Referral ID","Referral Name","Voucher Code","Ovrl Delivery Status","Lý do phê duyệt","Mã phê duyệt","Trạng thái thay đổi"];
 const csvLine=a=>a.map(x=>typeof x==='number'?x:'"'+String(x).replace(/"/g,'""')+'"').join(',')+'\r\n';
-const rawName=()=> 'SHE_RAW_MAU_'+(state.view==='unit'?'DON_VI':'DOI_TAC')+'_'+bounds().join('_')+'.csv';
-function* rawDays(){
- const p=picked('p'),a=picked('a'),c=picked('c'),[lo,hi]=bounds();
- for(let m=state.s;m<=state.e;m++){
-  const rows=source(m).filter(x=>x.v.sold&&p.includes(x.p)&&a.includes(x.a)&&c.includes(x.c)).map(x=>({x,parts:facts(x,m)}));
+const rawName=q=>'SHE_RAW_MAU_DON_HANG_'+q.from+'_'+q.to+'.csv';
+const rawPay=[['F','Thanh toán qua VNPAY'],['N','NCB QR động']],rawGroups=['Vé công viên','Combo'],groupOf=k=>names[Math.floor(k/3)][k%3===2?1:0].startsWith('Combo')?1:0;
+const dayNo=iso=>Math.round((Date.parse(iso)-Date.parse(firstDate))/864e5),hms=n=>[n/3600,n/60%60,n%60].map(x=>two(Math.floor(x))).join(':');
+/** Một dòng đơn hàng mẫu. Tiền gồm 8% thuế như trong mẫu; mã, tên và email đều là dữ liệu giả. */
+function orderLine(x,v,date,id,pay,go){
+ const b2c=x.a===14,net=Math.round(v.rev/1.08),k=x.sku%3,combo=groupOf(x.sku),long=k===2&&combo?7:1,t=25000+Math.floor(random(id)*52000);
+ const vn=products[x.sku],end=offsetDay(go,long-1),ok='Completely processed',name=agents[x.a];
+ const o={'Order Quantity':v.sold,Amount:v.rev,'Material Description':vn,'Overall Delivery Status Name':ok,'Payment name':rawPay[pay][1],'Sold-To':agentId(x.a),'BP Long Name':name,'Item SO':100,Material:skuCode(x.sku),'Item description':vn,'Ngày chọn bắt đầu đi':go,'Hiệu lực vé đến ngày':end,Batch:go.replaceAll('-',''),'Created On':date,Time:hms(t),'Material Group name':rawGroups[combo],Plant:'CV'+two(x.p+1),'Plant name':parks[x.p],'Sales Unit':'PC','Net Price':Math.round(net/v.sold),'Net Value':net,Currency:'VND','Called BN date':date,'Called BN time':hms(t+130),'Tax Amount':v.rev-net,'Distribution Channel':['B2B_ON','B2B_OFF','API','OTA','B2C'][x.c],'Dis.Channel name':channels[x.c],'Name of the order':b2c?'Khách mẫu '+id%1000:'Điều hành '+name,'Email order':b2c?'khach'+id%1000+'@example.com':agentId(x.a).toLowerCase()+'@example.com','Payment On':date,'Payment Time':hms(t+127),Message:'Successfully','Delivery Status Name':ok,'Sold-To Party':name,'Ovrl Delivery Status':'C'};
+ return rawFields.map(f=>o[f]??'')
+}
+/** Mẫu là đơn đặt qua booking nên không gồm doanh thu quầy. Bản demo gộp mỗi ngày, đối tác, sản phẩm thành một dòng để tổng tiền khớp báo cáo. */
+function* rawDays(q){
+ const p=rawPicked(q,'p'),a=rawPicked(q,'a'),c=rawPicked(q,'c'),k=rawPicked(q,'k'),y=rawPicked(q,'y'),use=q.by==='use',lo=q.from,hi=q.to,open=use?offsetDay(lo,-21):lo;
+ for(let m=Math.max(first,dateMonth(open));m<=dateMonth(hi);m++){
+  const rows=source(m).map((x,n)=>({x,n})).filter(({x})=>x.v.sold&&p.includes(x.p)&&a.includes(x.a)&&c.includes(x.c)&&k.includes(x.sku)).map(({x,n})=>({x,n,parts:facts(x,m)}));
   for(let i=1;i<=daysInData(m);i++){
-   const date=dayKey(m,i);if(date<lo||date>hi)continue;
-   let lines=[];
-   for(const {x,parts} of rows){
+   const date=dayKey(m,i);if(date<open||date>hi)continue;
+   const base=dayNo(date)*450,lines=[];
+   for(const {x,n,parts} of rows){
     const v=parts[i];if(!v)continue;
-    const gate=x.a===15;
-    lines.push([date,'CV'+two(x.p+1),parks[x.p],['B2B_ON','B2B_OFF','API','OTA','B2C','GATE'][x.c],channels[x.c],gate?'':agentId(x.a),gate?'':agents[x.a],gate?'GATE':x.a===14?'B2C':'AGENCY',skuCode(x.sku),products[x.sku],v.sold,v.agentSold,v.guests,v.used,v.drop,v.rev,v.swh,gate?v.rev:0,v.unit,gate?'':v.matched,v.base,gate?0:1]);
+    const id=base+n+1,pay=random(id+5)<.5?0:1;if(!y.includes(pay))continue;
+    const go=offsetDay(date,Math.floor(random(id+9)*22));if(use&&(go<lo||go>hi))continue;
+    lines.push(orderLine(x,v,date,id,pay,go))
    }
    yield lines
   }
@@ -896,26 +915,96 @@ function notifyRaw(message,keep=false){
  const box=$('#rawNotice');clearTimeout(noticeTimer);box.textContent=message;box.hidden=false;
  if(!keep)noticeTimer=setTimeout(()=>box.hidden=true,5200)
 }
-function requestRaw(){
- const dlg=document.createElement('dialog');dlg.style.cssText='border:1px solid #dce4ee;border-radius:16px;padding:24px;width:min(470px,90%);color:#193450;line-height:1.65;box-shadow:0 15px 60px #122c4933';document.body.append(dlg)
- dlg.innerHTML='<h2>Yêu cầu xuất dữ liệu thô</h2><p></p><div style="white-space:pre-wrap"></div><p>CSV theo ngày và sản phẩm · Dữ liệu mô phỏng</p><button class="btn">Sửa bộ lọc</button> <button class="btn" style="background:#165ed1;color:white">Gửi yêu cầu</button>'
- dlg.querySelector('p').textContent=bounds().join(' → ')
- dlg.querySelector('div').textContent=['p','c','a'].map(k=>labels[k]+': '+(state[k].length?picked(k).map(i=>lists[k][i]).join(', '):'Tất cả trong phạm vi')).join('\n')
- dlg.onclose=()=>dlg.remove();dlg.querySelector('button').onclick=()=>dlg.close()
- dlg.querySelector('button:last-child').onclick=()=>{dlg.close();downloadRaw()};dlg.showModal()
+/* ---- Bộ lọc riêng của tệp dữ liệu thô. Mở ra theo bộ lọc màn hình, sửa ở đây không đổi báo cáo. ---- */
+const rawKeys=['p','g','k','c','a','y'];
+const rawLists={p:parks,g:rawGroups,k:products.map((n,i)=>n+' · '+parks[Math.floor(i/3)]),c:channels,a:agents,y:rawPay.map(x=>x[1])};
+const rawLabels={p:'Công viên',g:'Nhóm vé',k:'Sản phẩm',c:'Kênh bán',a:'Đối tác',y:'Thanh toán'};
+/** Lựa chọn còn hợp lệ: theo phân quyền, và theo các ô lọc đứng trước. */
+function rawAllowed(q,k){
+ if(k==='p')return allowed('p');
+ if(k==='g'||k==='y')return [0,1];
+ if(k==='c')return allowed('c').filter(c=>c!==5);
+ if(k==='k'){const g=rawPicked(q,'g');return rawPicked(q,'p').flatMap(p=>[0,1,2].map(j=>p*3+j)).filter(i=>g.includes(groupOf(i)))}
+ const c=rawPicked(q,'c');return allowed('a').filter(a=>a!==15&&c.includes(byAgent[a]));
 }
-async function downloadRaw(){
+function rawPicked(q,k){const a=rawAllowed(q,k);return q[k]?a.filter(i=>q[k].has(i)):a}
+const rawFromScreen=()=>{const [from,to]=bounds(),q={from,to,by:'bill',g:null,k:null,y:null,...Object.fromEntries(ids.map(k=>[k,state[k].length?new Set(picked(k)):null]))};for(const k of ids)if(q[k]&&!rawPicked(q,k).length)q[k]=null;return q};
+function rawStats(q){
+ let rows=0,sample=[];
+ for(const day of rawDays(q)){rows+=day.length;if(sample.length<40&&day.length)sample.push(...day.slice(0,40))}
+ const enc=new TextEncoder(),size=t=>enc.encode(t).length;
+ return {rows,bytes:size(csvLine(rawFields))+3+(sample.length?size(sample.map(csvLine).join(''))/sample.length*rows:0)}
+}
+const rawBy={bill:'Ngày bán',use:'Ngày sử dụng'};
+function requestRaw(){
+ let q=rawFromScreen(),page='',timer;
+ const dlg=document.createElement('dialog');dlg.className='rawDlg';dlg.setAttribute('aria-labelledby','rawTitle');document.body.append(dlg);
+ const $d=x=>dlg.querySelector(x);
+ const quick=[['Theo báo cáo đang xem',...bounds()],['7 ngày gần nhất',offsetDay(lastDate,-6),lastDate],['30 ngày gần nhất',offsetDay(lastDate,-29),lastDate],['Tháng này',dayKey(end,1),lastDate]];
+ const summary=k=>{const n=rawAllowed(q,k).length,on=rawPicked(q,k);return q[k]&&!on.length?'Chưa chọn':on.length===n?'Tất cả':on.length===1?rawLists[k][on[0]]:on.length+' mục'};
+ // Ô phía sau chỉ giữ mục còn hợp lệ; không còn mục nào thì trở về Tất cả.
+ const tidy=()=>{for(const k of rawKeys)if(q[k]?.size){const on=rawPicked(q,k);q[k]=on.length&&on.length<rawAllowed(q,k).length?new Set(on):null}};
+ const dateErr=()=>!q.from||!q.to?'Chọn đủ hai ngày.':q.from>q.to?'Đến ngày phải sau từ ngày.':q.from<firstDate||q.to>lastDate?'Dữ liệu có từ '+displayDay(firstDate)+' đến '+displayDay(lastDate)+'.':'';
+ const row=(k,label,value,on)=>`<button type="button" class="rawRow ${on?'on':''}" data-rpage="${k}"><span>${label}</span><b>${value}</b>${ic('right',16)}</button>`;
+ const top=(title,back)=>`<div class="rawTop">${back?`<button type="button" class="iconbtn rawBack" data-rback aria-label="Quay lại">${ic('right',19)}</button>`:''}<h2 id="rawTitle">${title}</h2>${back?`<button type="button" class="link" data-rtoggle></button>`:`<button type="button" class="iconbtn" data-rclose aria-label="Đóng">${ic('x',19)}</button>`}</div>`;
+ function main(){
+  page='';const s=rawFromScreen(),changed=q.from!==s.from||q.to!==s.to||q.by!==s.by||rawKeys.some(k=>rawPicked(q,k).join()!==rawPicked(s,k).join());
+  dlg.innerHTML=top('Xuất dữ liệu thô')+`<div class="rawBody">${row('time',rawBy[q.by],displayDay(q.from)+' – '+displayDay(q.to),q.from!==s.from||q.to!==s.to||q.by!==s.by)}${rawKeys.map(k=>row(k,rawLabels[k],summary(k),q[k])).join('')}</div>
+  <div class="rawFoot"><span id="rawSum" aria-live="polite"></span>${changed?'<button type="button" class="link" data-rreset>Đặt lại</button>':''}<button type="button" class="btn primary" id="rawSend" disabled>Xuất CSV</button></div>`;
+  count()
+ }
+ function count(){
+  clearTimeout(timer);$d('#rawSum').textContent='Đang tính…';
+  timer=setTimeout(()=>{if(!dlg.isConnected||page)return;const n=rawStats(q),kb=n.bytes/1024;$d('#rawSum').innerHTML=n.rows?`<b>${num(n.rows)} dòng</b> · ${kb<100?num(Math.max(1,kb))+' KB':num(kb/1024,1)+' MB'}`:'Không có dữ liệu';$d('#rawSend').disabled=!n.rows},60)
+ }
+ function time(){
+  page='time';
+  dlg.innerHTML=top('Thời gian',true)+`<div class="rawBody"><div class="rawBy" role="radiogroup" aria-label="Lọc theo ngày">${Object.entries(rawBy).map(([v,t])=>`<label><input type="radio" name="rawBy" value="${v}" ${q.by===v?'checked':''}><span>${t}</span></label>`).join('')}</div>${quick.map(([t,a,b],i)=>`<button type="button" class="rawRow" data-rquick="${i}"><span>${t}</span>${q.from===a&&q.to===b?ic('check',17):''}</button>`).join('')}<div class="rawDates"><label>Từ ngày<input type="date" id="rawFrom" min="${firstDate}" max="${lastDate}" value="${q.from}"></label><label>Đến ngày<input type="date" id="rawTo" min="${firstDate}" max="${lastDate}" value="${q.to}"></label></div><div id="rawErr" role="alert"></div></div><div class="rawFoot"><span></span><button type="button" class="btn primary" data-rback id="rawOk">Xong</button></div>`;
+  $d('[data-rtoggle]').hidden=true
+ }
+ function list(k){
+  page=k;const all=rawAllowed(q,k),on=rawPicked(q,k);
+  dlg.innerHTML=top(rawLabels[k],true)+`${all.length>6?`<label class="search rawSearch">${ic('search',16)}<input id="rawFind" placeholder="Tìm kiếm" autocomplete="off" aria-label="Tìm ${rawLabels[k].toLowerCase()}"></label>`:''}<div class="rawBody">${all.map(i=>`<label class="rawRow"><input type="checkbox" value="${i}" ${on.includes(i)?'checked':''}><span>${rawLists[k][i]}</span></label>`).join('')}</div><div class="rawFoot"><span id="rawNum"></span><button type="button" class="btn primary" data-rback id="rawOk">Xong</button></div>`;
+  listState()
+ }
+ function listState(){
+  const n=rawAllowed(q,page).length,on=rawPicked(q,page).length;
+  $d('[data-rtoggle]').textContent=on===n?'Bỏ chọn':'Chọn tất cả';$d('#rawNum').textContent=on?'Đã chọn '+on+'/'+n:'Chọn ít nhất một mục';$d('#rawOk').disabled=$d('.rawBack').disabled=!on
+ }
+ const back=()=>{const from=page;if(from==='time'?dateErr():!rawPicked(q,from).length)return;tidy();main();$d('[data-rpage="'+from+'"]').focus()};
+ dlg.onclose=()=>{clearTimeout(timer);dlg.remove()};
+ // Esc trong màn chọn quay về màn chính, ở màn chính thì đóng.
+ dlg.addEventListener('cancel',e=>{if(page){e.preventDefault();back()}});
+ dlg.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;e.stopPropagation();const d=t.dataset;
+  if('rclose' in d)return dlg.close();
+  if('rback' in d)return back();
+  if('rreset' in d){q=rawFromScreen();return main()}
+  if(d.rpage){d.rpage==='time'?time():list(d.rpage);return $d('.rawBack').focus()}
+  if(d.rquick){[,q.from,q.to]=quick[+d.rquick];return back()}
+  if('rtoggle' in d){const all=rawAllowed(q,page).length===rawPicked(q,page).length;q[page]=all?new Set():null;dlg.querySelectorAll('.rawBody input').forEach(x=>x.checked=!all);return listState()}
+  if(t.id==='rawSend'){dlg.close();downloadRaw(q)}
+ });
+ dlg.addEventListener('change',e=>{
+  const t=e.target;e.stopPropagation();
+  if(t.name==='rawBy'){q.by=t.value;return}
+  if(t.id==='rawFrom'||t.id==='rawTo'){q[t.id==='rawFrom'?'from':'to']=t.value;const err=dateErr();$d('#rawErr').textContent=err;$d('#rawOk').disabled=$d('.rawBack').disabled=!!err;return}
+  if(t.type==='checkbox'){const on=new Set(rawPicked(q,page));t.checked?on.add(+t.value):on.delete(+t.value);q[page]=on;listState()}
+ });
+ dlg.addEventListener('input',e=>{e.stopPropagation();if(e.target.id==='rawFind'){const v=fold(e.target.value.trim());dlg.querySelectorAll('.rawBody .rawRow').forEach(x=>x.hidden=!fold(x.textContent).includes(v))}});
+ main();dlg.showModal()
+}
+async function downloadRaw(q){
  if(exporting)return;
- if(!data.tot.v.sold){notifyRaw('Không có dữ liệu để xuất trong phạm vi đã chọn.');return}
  const button=$('#raw');exporting=true;button.disabled=true;
  const key=JSON.stringify(state);
  try{
-  notifyRaw('Đang tạo CSV chi tiết theo ngày…',true);
+  notifyRaw('Đang tạo CSV theo dòng đơn hàng…',true);
   await new Promise(f=>setTimeout(f,25));
   if(key!==JSON.stringify(state)){notifyRaw('Bộ lọc đã đổi. Vui lòng xuất lại.');return}
   const out=['\ufeff',csvLine(rawFields)];let count=0,t=0;
   const encoder=new TextEncoder();
-  for(const day of rawDays()){
+  for(const day of rawDays(q)){
    if(day.length){out.push(encoder.encode(day.map(csvLine).join('')));count+=day.length}
    if(++t%36===0){
     notifyRaw('Đang tạo CSV · '+num(count)+' dòng',true);
@@ -924,8 +1013,10 @@ async function downloadRaw(){
    }
   }
   if(!count){notifyRaw('Không có dữ liệu để xuất trong phạm vi đã chọn.');return}
-  const result=document.createElement('dialog');result.style.cssText='padding:28px;border:0;border-radius:14px;color:#153554';document.body.append(result);result.innerHTML='<h2>Đã tạo tệp CSV</h2><p>'+num(count)+' dòng dữ liệu mẫu</p><button class="btn">Đóng</button> <button class="btn">Tải CSV</button>';result.onclose=()=>result.remove();result.querySelector('button').onclick=()=>result.close();result.querySelector('button:last-child').onclick=()=>{saveFile(rawName(),new Blob(out,{type:'text/csv;charset=utf-8;'}));result.close()};result.showModal();
-  notifyRaw('Đã tạo CSV · '+num(count)+' dòng dữ liệu mẫu theo ngày')
+  const result=document.createElement('dialog');result.className='rawDlg rawDone';document.body.append(result);
+  result.innerHTML=`<div class="rawTop"><h2>Tệp đã sẵn sàng</h2><button type="button" class="iconbtn" aria-label="Đóng">${ic('x',19)}</button></div><p>${num(count)} dòng, ${displayDay(q.from)} – ${displayDay(q.to)}</p><div class="rawFoot"><span></span><button type="button" class="btn primary">${ic('download',16)}Tải về</button></div>`;
+  result.onclose=()=>result.remove();result.querySelector('.iconbtn').onclick=()=>result.close();result.querySelector('.primary').onclick=()=>{saveFile(rawName(q),new Blob(out,{type:'text/csv;charset=utf-8;'}));result.close()};result.showModal();
+  notifyRaw('Đã tạo CSV · '+num(count)+' dòng dữ liệu mẫu')
  }catch(e){notifyRaw('Chưa thể xuất tệp. Hãy thử lại với khoảng ngày ngắn hơn.')}
  finally{exporting=false;button.disabled=!data.tot.v.sold}
 }
