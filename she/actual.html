@@ -192,6 +192,7 @@ header{background:white;border-bottom:1px solid var(--line)}
 .comp .chead{align-items:center}
 .comp .compmeta{display:flex;gap:15px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:13px 21px 14px}
 .comphead,.compbar{display:grid;align-items:center;grid-template-columns:minmax(140px,1.3fr) minmax(210px,3.4fr) 1fr 1fr 1fr .95fr 1.25fr;column-gap:14px;min-width:950px;text-align:right;padding:0 21px}
+.noKpi .comphead,.noKpi .compbar{grid-template-columns:minmax(140px,1.3fr) minmax(210px,3.4fr) 1fr 1fr 1fr}
 .comphead{color:#526680;background:#f7f9fc;height:40px;border-top:1px solid #e8edf4;border-bottom:1px solid #e5ebf2;font-size:.81rem;font-weight:700}
 .comphead :first-child,.compbar :first-child{text-align:left}
 .compbar{min-height:51px;border-bottom:1px solid #eef1f6;font-size:.876rem}
@@ -388,7 +389,7 @@ const daily=()=>state.time==='day';
 // So sánh hai khoảng tự chọn: kỳ này là state.from/to, kỳ so sánh là state.cmp=[từ, đến].
 const daysOf=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
 const wholeMonths=(a,b)=>a.endsWith('-01')&&(b===lastDate||+b.slice(-2)===last(dateMonth(b)));
-const kpiOn=()=>!daily()||!!state.cmp&&wholeMonths(state.from,state.to);
+const kpiOn=()=>!daily()||!!state.cmp&&state.back.time!=='day';
 const nowName=()=>state.cmp?'Kỳ này':'Kỳ này',oldName=()=>state.cmp?'Kỳ so sánh':'Cùng kỳ',vsName=()=>state.cmp?'so với kỳ so sánh':'so với cùng kỳ';
 const spanStr=(a,b)=>a===b?displayDay(a):(a.slice(0,4)===b.slice(0,4)?displayDay(a).slice(0,5):displayDay(a))+' – '+displayDay(b);
 // Khoảng liền trước: tròn tháng thì lùi đủ số tháng, còn lại lùi đúng số ngày.
@@ -705,7 +706,7 @@ function panelCards(){
  const {tot:{v,prev:b},hit,hasKpi,group}=data,unit=state.view==='unit';
  const card=(label,icon,col,bg,big,delta,bottom,tip)=>`<article class="card" data-tip="${tip}" tabindex="0"><div class="cardtitle"><span class="emblem" style="--ic:${col};--ib:${bg}">${ic(icon,17)}</span>${label}</div><div class="big">${big}</div><div class="change">${delta}</div><div class="cardbottom">${bottom}</div></article>`;
  const val=x=>bill(x).replace(/ (tỷ|tr|đ)$/,' <small>$1</small>');
- const kpi=(x,y,f)=>!kpiOn()?note(state.cmp?'KPI chỉ tính khi kỳ này tròn tháng':'KPI theo tháng'):!y?note('Chưa giao KPI'):`<div class="row"><span>KPI ${f(y)}</span><strong class="${x>=y?'up':'down'}">${pct(ratio(x,y))}</strong></div><div class="bar"><i class="${x>=y?'up':'low'}" style="width:${Math.min(100,y?x/y*100:0)}%"></i></div>`;
+ const kpi=(x,y,f)=>!kpiOn()?note(state.cmp?'Không tính KPI khi xem theo ngày':'KPI theo tháng'):!y?note('Chưa giao KPI'):`<div class="row"><span>KPI ${f(y)}</span><strong class="${x>=y?'up':'down'}">${pct(ratio(x,y))}</strong></div><div class="bar"><i class="${x>=y?'up':'low'}" style="width:${Math.min(100,y?x/y*100:0)}%"></i></div>`;
  const yoyLabel=(x,y)=>sign(yoy(x,y))+'<span>'+vsName()+'</span>',note=t=>`<div class="note">${t}</div>`;
  let rate=ratio(v.drop,v.sold),old=ratio(b.drop,b.sold);
  const prevhit=group.a.filter(a=>a.prev.krev&&a.prev.rev>=a.prev.krev).length;
@@ -782,9 +783,9 @@ function comparison(){
  const k=state.metric,key=kpiKey(k),a=data.details.slice().sort((a,b)=>b.v[k]-a.v[k]),bad=a.filter(x=>x.v[k]<x.v[key]);
  if(!bad.length)state.bad=false;
  const shown=state.bad?bad:a,peak=Math.max(1,...a.flatMap(x=>[x.v[k],x.v[key],x.prev[k]]))*1.02;
- return `<section id="comparison" class="panel comp"><div class="chead"><div class="row" style="flex-wrap:wrap;gap:11px"><h2>So sánh hiệu quả công viên</h2>${!kpiOn()?'':bad.length?`<button class="warning ${state.bad?'warnactive':''}" data-action="bad" title="Lọc danh sách công viên chưa đạt KPI" aria-pressed="${state.bad}">${ic('alert',15)}${bad.length}/${a.length} chưa đạt KPI${state.bad?' &nbsp; ×':''}</button>`:`<span class="warning good">${ic('check',14)}${a.length}/${a.length} đạt KPI</span>`}</div>${tabs('metric',[['rev','Doanh thu'],['sold','Vé bán'],['guests','Lượt khách']],k)}</div><div class="compmeta">${legend()}<span class="tiny">${state.cmp?(kpiOn()?'KPI của kỳ này'+(state.to===lastDate?', tính trọn tháng 12':''):'KPI chỉ tính khi kỳ này tròn tháng'):daily()?'Chưa có KPI ngày · Chỉ so sánh cùng kỳ':state.e===end?'Số thực hiện đến 14/12 so với KPI trọn kỳ':'So sánh cùng kỳ năm trước và KPI của kỳ đã chọn'}</span></div>
- <div class="scroll" tabindex="0"><div class="comphead"><span>Công viên</span><span style="text-align:left">${metName[k]}${k==='rev'?' (đồng)':''}</span><span>${state.cmp?'Kỳ này':'Thực hiện'}</span><span>${oldName()}</span><span>Thay đổi</span><span>KPI</span><span>Hoàn thành</span></div>
- ${shown.map(x=>`<div class="compbar"><span><b>${parks[x.id]}</b></span><div class="track" data-tip="park:${x.id}" tabindex="0"><div class="now" style="width:${x.v[k]*100/peak}%"></div><div class="old" style="width:${x.prev[k]*100/peak}%"></div>${!kpiOn()?'':`<i style="left:${x.v[key]*100/peak}%"></i>`}</div><b>${project(x.v[k],k)}</b><span>${project(x.prev[k],k)}</span>${sign(yoy(x.v[k],x.prev[k]))}<span>${!kpiOn()?'—':project(x.v[key],k)}</span><span>${!kpiOn()?'—':badge(x.v[k],x.v[key])}</span></div>`).join('')}</div></section>`
+ return `<section id="comparison" class="panel comp"><div class="chead"><div class="row" style="flex-wrap:wrap;gap:11px"><h2>So sánh hiệu quả công viên</h2>${!kpiOn()?'':bad.length?`<button class="warning ${state.bad?'warnactive':''}" data-action="bad" title="Lọc danh sách công viên chưa đạt KPI" aria-pressed="${state.bad}">${ic('alert',15)}${bad.length}/${a.length} chưa đạt KPI${state.bad?' &nbsp; ×':''}</button>`:`<span class="warning good">${ic('check',14)}${a.length}/${a.length} đạt KPI</span>`}</div>${tabs('metric',[['rev','Doanh thu'],['sold','Vé bán'],['guests','Lượt khách']],k)}</div><div class="compmeta">${legend()}<span class="tiny">${state.cmp?(kpiOn()?'KPI của kỳ này'+(state.to===lastDate?', tính trọn tháng 12':''):'Không tính KPI khi xem theo ngày'):daily()?'Chưa có KPI ngày · Chỉ so sánh cùng kỳ':state.e===end?'Số thực hiện đến 14/12 so với KPI trọn kỳ':'So sánh cùng kỳ năm trước và KPI của kỳ đã chọn'}</span></div>
+ <div class="scroll${kpiOn()?'':' noKpi'}" tabindex="0"><div class="comphead"><span>Công viên</span><span style="text-align:left">${metName[k]}${k==='rev'?' (đồng)':''}</span><span>${state.cmp?'Kỳ này':'Thực hiện'}</span><span>${oldName()}</span><span>Thay đổi</span>${kpiOn()?'<span>KPI</span><span>Hoàn thành</span>':''}</div>
+ ${shown.map(x=>`<div class="compbar"><span><b>${parks[x.id]}</b></span><div class="track" data-tip="park:${x.id}" tabindex="0"><div class="now" style="width:${x.v[k]*100/peak}%"></div><div class="old" style="width:${x.prev[k]*100/peak}%"></div>${!kpiOn()?'':`<i style="left:${x.v[key]*100/peak}%"></i>`}</div><b>${project(x.v[k],k)}</b><span>${project(x.prev[k],k)}</span>${sign(yoy(x.v[k],x.prev[k]))}${kpiOn()?`<span>${project(x.v[key],k)}</span><span>${badge(x.v[k],x.v[key])}</span>`:''}</div>`).join('')}</div></section>`
 }
 const channelCols=()=>state.cmp?['Kênh bán','Khách kỳ này','Khách kỳ so sánh','Thay đổi','Tỷ trọng khách','DT kỳ này','DT kỳ so sánh','Thay đổi','Tỷ trọng DT']:['Kênh bán','Khách kỳ này','Khách cùng kỳ','Thay đổi','Tỷ trọng khách','Doanh thu kỳ này','DT cùng kỳ','Thay đổi','Tỷ trọng DT'];
 const share=(x,t,col)=>`${t?`<span class="sbar"><i style="width:${x/t*100}%;background:${col}"></i></span>`:''}${pct(ratio(x,t))}`;
@@ -798,7 +799,7 @@ const agentId=i=>i===14?'B2C-WEBAPP':'PTN-'+String(i+1).padStart(4,'0');
 const skuCode=i=>'SW-'+two(1+Math.floor(i/3))+'-'+two(i%3+1);
 function detailCols(type){
  const prod=type==='sku',unit=type==='p';
- return [unit?'Công viên':prod?'Sản phẩm':'Đại lý / Đối tác',...(prod?['Đơn vị quản lý']:[unit?'Doanh thu':'SWH (booking)','KPI doanh thu','% KPI']),'Vé bán','Lượt khách','Đã dùng','Tỷ lệ dùng','Bỏ vé','ĐVTV (toàn cơ sở)',...(type==='a'?[]:['SWH (booking)']),'Chênh lệch','Giá BQ/vé',...(prod?[]:['Bán lần đầu','Bán gần nhất'])]
+ return [unit?'Công viên':prod?'Sản phẩm':'Đại lý / Đối tác',...(prod?['Đơn vị quản lý']:[unit?'Doanh thu':'SWH (booking)',...(kpiOn()?['KPI doanh thu','% KPI']:[])]),'Vé bán','Lượt khách','Đã dùng','Tỷ lệ dùng','Bỏ vé','ĐVTV (toàn cơ sở)',...(type==='a'?[]:['SWH (booking)']),'Chênh lệch','Giá BQ/vé',...(prod?[]:['Bán lần đầu','Bán gần nhất'])]
 }
 function drow(type,x,display=true,total=false){
  const {id,v}=x,unit=type==='p',prod=type==='sku',txt=total?'Tổng cộng':unit?parks[id]:prod?products[id]:agents[id],
@@ -806,7 +807,7 @@ function drow(type,x,display=true,total=false){
  const label=total?'<b>Tổng cộng</b>':`<div class="nameCell">${!unit&&!prod?`<span class="ranknum">${v.rev?data.ag.findIndex(a=>a.id===id)+1:'—'}</span>`:''}<div>${click?`<button class="tname" data-action="${click}" data-val="${id}" title="Lọc theo ${txt}">${txt}</button>`:`<div class="tname">${txt}</div>`}${sub?`<small>${sub}${id===14&&!prod?' • Kênh quy ước':''}</small>`:''}</div></div>`;
  const dr=ratio(v.drop,v.sold),diff=v.swh?v.swh-v.matched:null;
  const f=n=>n===null?'—':display?num(n):n;
- return [display?label:txt,...(!display&&!unit?[sub]:[]),...(prod?[total?'':parks[Math.floor(id/3)]]:[display?'<b>'+num(v.rev)+'</b>':v.rev,!kpiOn()?(display?'—':''):f(v.krev),!kpiOn()?(display?'—':''):display?badge(v.rev,v.krev):pct(ratio(v.rev,v.krev))]),f(v.sold),f(v.guests),f(v.used),pct(ratio(v.used,v.sold)),display&&dr>=.1?'<span class="bo">'+pct(dr)+'</span>':pct(dr),f(v.unit),...(type==='a'?[]:[f(v.swh)]),f(diff),f(v.sold?Math.round(v.base/v.sold):null),...(prod?[]:[fmtdate(v.first),fmtdate(v.last)])];
+ return [display?label:txt,...(!display&&!unit?[sub]:[]),...(prod?[total?'':parks[Math.floor(id/3)]]:[display?'<b>'+num(v.rev)+'</b>':v.rev,...(kpiOn()?[f(v.krev),display?badge(v.rev,v.krev):pct(ratio(v.rev,v.krev))]:[])]),f(v.sold),f(v.guests),f(v.used),pct(ratio(v.used,v.sold)),display&&dr>=.1?'<span class="bo">'+pct(dr)+'</span>':pct(dr),f(v.unit),...(type==='a'?[]:[f(v.swh)]),f(diff),f(v.sold?Math.round(v.base/v.sold):null),...(prod?[]:[fmtdate(v.first),fmtdate(v.last)])];
 }
 function detailPanel(type){
  const d=data,unit=type==='p',prod=type==='sku',list=unit?d.details:prod?d.prods:[...d.ag,...d.group.a.filter(x=>!x.v.rev)],base=d.agentBase.length,active=d.ag.filter(x=>x.id!==14).length;
@@ -951,7 +952,7 @@ function help(){modal('Cách đọc báo cáo',`
 <p><b>Theo đối tác.</b> Tổng doanh thu là phần SWH ghi nhận qua các đối tác đang chọn. Web/App được quy ước là một đối tác B2C. Quầy chỉ có ở góc nhìn đơn vị. Số đại lý phát sinh và vé bán qua đại lý không tính Web/App.</p>
 <p><b>KPI.</b> CRM lưu chỉ tiêu theo tháng. Chế độ Ngày chỉ so sánh với cùng kỳ, không phân bổ KPI tháng xuống ngày. Đạt khi thực hiện từ 100% KPI. Thẻ đối tác đếm số đạt KPI doanh thu trên số được giao, bao gồm đối tác không có giao dịch. Các giá trị KPI phân bổ theo kênh là giả định cho bản mẫu.</p>
 <p><b>Cùng kỳ.</b> So với khoảng tương ứng năm trước. Nếu có tháng 12/2026, chỉ so sánh đến ngày 14 ở cả hai năm. KPI tháng, quý và năm vẫn tính trọn kỳ. Màu đỏ ở kỳ đang chạy cho biết chưa chạm mục tiêu.</p>
-<p><b>So sánh với khoảng tự chọn.</b> Mở ô chọn kỳ, ở mục “So sánh với” chọn “Khoảng tự chọn”. Xem theo ngày thì so với một khoảng ngày; xem theo tháng, quý hoặc năm thì so với tháng, quý hoặc năm khác. Mọi số tăng giảm khi đó là kỳ này so với kỳ so sánh, không còn so với năm trước. KPI chỉ hiện khi kỳ này tròn tháng. Tệp dữ liệu thô lấy theo kỳ này.</p>
+<p><b>So sánh với khoảng tự chọn.</b> Mở ô chọn kỳ, ở mục “So sánh với” chọn “Khoảng tự chọn”. Xem theo ngày thì so với một khoảng ngày; xem theo tháng, quý hoặc năm thì so với tháng, quý hoặc năm khác. Mọi số tăng giảm khi đó là kỳ này so với kỳ so sánh, không còn so với năm trước. Xem theo ngày hoặc khoảng ngày thì không hiện KPI. Tệp dữ liệu thô lấy theo kỳ này.</p>
 <p><b>Vé bán và lượt khách.</b> Vé bán đếm chuỗi vé gốc. Lượt khách là số lượt khách được ghi nhận theo quy tắc của từng sản phẩm. Giá bình quân lấy theo giá vé gốc của dữ liệu mẫu. Doanh thu có cả nâng cấp.</p>
 <p><b>Bỏ vé.</b> Số vé hết hạn chưa sử dụng chia cho số vé bán. Tỷ lệ từ 10% được tô đỏ. Vé chưa dùng còn hạn không phải vé bỏ.</p>
 <p><b>Chênh lệch.</b> Số tiền SWH trừ số tiền ĐVTV của đúng tập vé qua booking. Cột này dùng để kiểm tra hai nguồn, không thể hiện lợi nhuận.</p>

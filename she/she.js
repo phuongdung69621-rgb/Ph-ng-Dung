@@ -98,7 +98,7 @@ const hotelCap=[90,162,128,210],HKPI='after-sale-sun-bkd-she-hotel-kpi-v1'
 // Cùng bộ lọc thời gian với màn Doanh thu & KPI. s, e là số thứ tự tháng (năm * 12 + tháng - 1).
 const hEndM=2026*12+11,hFirst='2024-01-01',hLast='2027-03-31',hToday='2026-12-23'
 const hStart=()=>({time:'month',s:hEndM,e:hEndM,start:'2026-12-01',end:'2026-12-31',site:-1,two:false,b0:'',b1:''})
-let hs=hStart(),ht=null,hkMonth='2026-12'
+let hs=hStart(),ht=null
 const hDate=n=>new Date(Date.UTC(2026,11,1+n)).toISOString().slice(0,10)
 const hNum=d=>Math.round((Date.parse(d)-Date.parse('2026-12-01'))/86400000)
 const hEnd=ym=>new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7),0)).toISOString().slice(0,10)
@@ -117,10 +117,10 @@ function hBefore([a,b]){
  else r=[hDate(hNum(a)-hDays([a,b])),hDate(hNum(a)-1)]
  return r[1]<hFirst?[a,b]:[r[0]<hFirst?hFirst:r[0],r[1]]
 }
-// KPI giao theo tháng gồm công suất và ADR. RevPAR và doanh thu phòng tính ra từ hai số này.
-const hotelKpiRows=()=>JSON.parse(localStorage.getItem(HKPI)||'{}')
-function hotelKpi(i,ym,saved=hotelKpiRows()){
- const own=saved[i+'|'+ym];if(own)return own
+// KPI doanh thu phòng theo tháng lấy từ CRM, các chỉ số khác không có KPI. Xem theo ngày hoặc khoảng ngày thì không hiện KPI.
+const hKpiOn=(k='rev')=>k==='rev'&&hs.time!=='day'
+// Số KPI giả lập cho demo.
+function hotelKpi(i,ym){
  const m=+ym.slice(5,7)-1,y=+ym.slice(0,4)
  return {occ:Math.round(([72,70,74,68][i]+[0,1,-2,-1,1,4,6,5,-1,-2,-1,2][m]+(y-2026))*10)/10,adr:Math.round((1620000+285000*i)*(1+[0,.02,-.01,0,.02,.05,.06,.05,-.01,-.02,0,.03][m])*(1+.05*(y-2026))/10000)*10000}
 }
@@ -130,10 +130,10 @@ function hotelDay(n,i){
  return {i,n,cap,sold,occ:sold/cap,rev:sold*adr}
 }
 function hotelData([a,b],site=hs.site){
- const rows=[],saved=hotelKpiRows(),memo={}
+ const rows=[],memo={}
  for(let n=hNum(a);n<=hNum(b);n++)properties.forEach((_,i)=>{
   if(site>=0&&site!==i)return
-  const ym=hDate(n).slice(0,7),k=memo[i+ym]||(memo[i+ym]=hotelKpi(i,ym,saved)),r=hotelDay(n,i)
+  const ym=hDate(n).slice(0,7),k=memo[i+ym]||(memo[i+ym]=hotelKpi(i,ym)),r=hotelDay(n,i)
   rows.push({...r,ym,ksold:r.cap*k.occ/100,krev:r.cap*k.occ/100*k.adr})
  })
  return rows
@@ -152,6 +152,7 @@ const hDiff=(k,a,b)=>k==='occ'?a-b:b?a/b-1:0
 const hDiffText=(k,a,b)=>{const d=hDiff(k,a,b),flat=Math.abs(d)<.0005;return (flat?'':d>0?'+':'−')+num(flat?0:Math.abs(d)*100,1)+(k==='occ'?' điểm %':'%')}
 const hDelta=(k,a,b)=>{const d=hDiff(k,a,b);return `<span class="hdelta ${Math.abs(d)<.0005?'':d>0?'up':'down'}">${hDiffText(k,a,b)}</span>`}
 const hReach=(v,k)=>tag(rate(v,k),v>=k?'good':'warn')
+const hKpiCells=(k,x,f)=>k==='rev'?`<td>${f(x.k[k])}</td><td>${hReach(x[k],x.k[k])}</td>`:'<td>—</td><td>—</td>'
 const hGroup=(rows,by)=>{const m=new Map();for(const r of rows){if(!m.has(r[by]))m.set(r[by],[]);m.get(r[by]).push(r)}return [...m].map(([k,a])=>[k,hotelSum(a)])}
 const hSeg=(act,items,val)=>`<div class="ws-seg" role="group">${items.map(([v,t])=>`<button type="button" class="${v===val?'on':''}" aria-pressed="${v===val}" data-go="${act}:${v}">${t}</button>`).join('')}</div>`
 const hChips=[['Ngày mới nhất',22,22],['7 ngày gần nhất',16,22],['30 ngày gần nhất',-7,22],['30 ngày tới',23,52],['90 ngày tới',23,112]]
@@ -217,57 +218,46 @@ function hBuckets(A,B,ra,rb){
  return {step,list:list.map(q=>Object.fromEntries(Object.entries(q).map(([k,v])=>[k,{...hotelSum(v.rows),span:hShort([hDate(v.from),hDate(v.to)]),d:hDate(v.from)}])))}
 }
 function hotelChart(k,{step,list},tone,controls=''){
- const [,name,f]=hMetrics.find(x=>x[0]===k),title=name.split(' · ')[0],[div,unit]=k==='occ'?[.01,'%']:k==='rev'?(Math.max(...list.map(q=>Math.max(q.a?.rev||0,q.b?.rev||0,q.a?.k.rev||0)))>=1e9?[1e9,'tỷ đồng']:[1e6,'triệu đồng']):[1e6,'triệu đồng']
- const peak=Math.max(...list.flatMap(q=>[q.a?.[k]||0,q.b?.[k]||0,q.a?.k[k]||0]))/div,p=10**Math.floor(Math.log10(peak/4)),tick=k==='occ'&&peak>60?25:[1,1.25,1.5,2,2.5,3,4,5,6,8,10].map(x=>x*p).find(x=>x*4>=peak)||10*p,top=tick*4*div,h=v=>Math.min(100,v/top*100)
+ const [,name,f]=hMetrics.find(x=>x[0]===k),title=name.split(' · ')[0],[div,unit]=k==='occ'?[.01,'%']:k==='rev'?(Math.max(...list.map(q=>Math.max(q.a?.rev||0,q.b?.rev||0,hKpiOn()?q.a?.k.rev||0:0)))>=1e9?[1e9,'tỷ đồng']:[1e6,'triệu đồng']):[1e6,'triệu đồng']
+ const peak=Math.max(...list.flatMap(q=>[q.a?.[k]||0,q.b?.[k]||0,hKpiOn(k)?q.a?.k[k]||0:0]))/div,p=10**Math.floor(Math.log10(peak/4)),tick=k==='occ'&&peak>60?25:[1,1.25,1.5,2,2.5,3,4,5,6,8,10].map(x=>x*p).find(x=>x*4>=peak)||10*p,top=tick*4*div,h=v=>Math.min(100,v/top*100)
  const old=hs.two?'Kỳ so sánh':'Cùng kỳ',each={day:'ngày',week:'tuần',month:'tháng'}[step]
  const label=(q,i)=>hs.two||step==='week'||!q.a?i+1:step==='day'?+q.a.d.slice(8):'T'+ +q.a.d.slice(5,7)
- const tip=q=>[title,'Kỳ này '+(q.a?q.a.span+': '+f(q.a[k]):'—'),old+' '+(q.b?q.b.span+': '+f(q.b[k]):'—'),q.a&&q.b?'Thay đổi '+hDiffText(k,q.a[k],q.b[k]):'',q.a?'KPI '+f(q.a.k[k])+' · đạt '+rate(q.a[k],q.a.k[k]):''].filter(Boolean).join('\n')
- return `<section class="card pad hc ${tone}"><div class="between wrap"><h3>${title} theo ${each}</h3>${controls||''}</div><div class="between wrap hc-legend"><span><i class="a"></i>Kỳ này</span><span><i class="b"></i>${old}</span><span><i class="k"></i>KPI</span><em>Đơn vị: ${unit}</em></div>
- <div class="hc-plot"><div class="hc-axis">${[4,3,2,1,0].map(i=>`<span>${i?num(tick*i,tick%1?(tick*10%1?2:1):0):0}</span>`).join('')}</div><div class="hc-scroll"><div class="hc-cols" style="min-width:${list.length*(step==='day'?15:20)}px">${list.map((q,i)=>`<div class="hc-col" tabindex="0" role="img" data-tip="${esc(tip(q))}" aria-label="${esc(tip(q).replaceAll('\n','. '))}"><div class="hc-bars"><i class="a" style="height:${h(q.a?.[k]||0)}%"></i><i class="b" style="height:${h(q.b?.[k]||0)}%"></i>${q.a?`<u style="bottom:${h(q.a.k[k])}%"></u>`:''}</div><span>${label(q,i)}</span></div>`).join('')}</div></div></div></section>`
+ const tip=q=>[title,'Kỳ này '+(q.a?q.a.span+': '+f(q.a[k]):'—'),old+' '+(q.b?q.b.span+': '+f(q.b[k]):'—'),q.a&&q.b?'Thay đổi '+hDiffText(k,q.a[k],q.b[k]):'',q.a&&hKpiOn(k)?'KPI '+f(q.a.k[k])+' · đạt '+rate(q.a[k],q.a.k[k]):''].filter(Boolean).join('\n')
+ return `<section class="card pad hc ${tone}"><div class="between wrap"><h3>${k==='rev'?title:title+' theo '+each}</h3>${controls||''}</div><div class="between wrap hc-legend"><span><i class="a"></i>Kỳ này</span><span><i class="b"></i>${old}</span>${hKpiOn(k)?'<span><i class="k"></i>KPI</span>':''}<em>Đơn vị: ${unit}</em></div>
+ <div class="hc-plot"><div class="hc-axis">${[4,3,2,1,0].map(i=>`<span>${i?num(tick*i,tick%1?(tick*10%1?2:1):0):0}</span>`).join('')}</div><div class="hc-scroll"><div class="hc-cols" style="min-width:${list.length*(step==='day'?15:20)}px">${list.map((q,i)=>`<div class="hc-col" tabindex="0" role="img" data-tip="${esc(tip(q))}" aria-label="${esc(tip(q).replaceAll('\n','. '))}"><div class="hc-bars"><i class="a" style="height:${h(q.a?.[k]||0)}%"></i><i class="b" style="height:${h(q.b?.[k]||0)}%"></i>${q.a&&hKpiOn(k)?`<u style="bottom:${h(q.a.k[k])}%"></u>`:''}</div><span>${label(q,i)}</span></div>`).join('')}</div></div></div></section>`
 }
 function sheHotels(){
  const A=[hs.start,hs.end],B=hOld(),ra=hotelData(A),rb=hotelData(B),a=hotelSum(ra),b=hotelSum(rb),two=hs.two,old=two?'Kỳ so sánh':'Cùng kỳ',vs=two?'so với kỳ so sánh':'so với cùng kỳ'
- const pair=(v,k,f)=>`<td><b>${f(v)}</b><div class="tiny">KPI ${f(k)}</div></td>`
+ const kp=hKpiOn(),cell=v=>`<td><b>${v}</b></td>`
  const chart=hBuckets(A,B,ra,rb)
  const uneven=two&&hDays(A)!==hDays(B)
- const byHotel=hs.site<0?`<section class="card"><div class="pad"><h3>KPI từng khách sạn${two?' · Kỳ này':''}</h3></div>${table(['Khách sạn','Công suất','ADR','RevPAR','Doanh thu phòng','% KPI doanh thu',old,'Thay đổi'],hGroup(ra,'i').map(([i,x])=>{const o=hotelSum(rb.filter(r=>r.i===i));return `<tr><td>${link(properties[i],'hotelSite:'+i)}</td>${pair(x.occ,x.k.occ,hPct)+pair(x.adr,x.k.adr,hMoney)+pair(x.revpar,x.k.revpar,hMoney)+pair(x.rev,x.k.rev,cash)}<td>${hReach(x.rev,x.k.rev)}</td><td>${cash(o.rev)}</td><td>${hDelta('rev',x.rev,o.rev)}</td></tr>`}).join(''))}</section>`:''
- const sideBySide=two?`<section class="card"><div class="pad"><h3>So sánh hai kỳ và KPI</h3></div>${table(['Chỉ số','Kỳ này','KPI','% KPI','Kỳ so sánh','KPI','% KPI','Thay đổi'],hMetrics.map(([k,n,f])=>`<tr><td>${n}</td><td><b>${f(a[k])}</b></td><td>${f(a.k[k])}</td><td>${hReach(a[k],a.k[k])}</td><td><b>${f(b[k])}</b></td><td>${f(b.k[k])}</td><td>${hReach(b[k],b.k[k])}</td><td>${hDelta(k,a[k],b[k])}</td></tr>`).join(''))}</section>`:''
- const months=(rows,name)=>hGroup(rows,'ym').map(([m,x])=>{const o=two?null:hotelSum(rb.filter(r=>r.ym===hLastYear(m+'-01').slice(0,7)));return `<tr>${two?`<td>${name}</td>`:''}<td>${hMonthName(m)}</td><td>${num(x.cap)}</td><td>${num(x.sold)}</td><td>${hPct(x.occ)}</td><td>${hMoney(x.adr)}</td><td>${hMoney(x.revpar)}</td><td><b>${cash(x.rev)}</b></td>${two?'':`<td>${cash(o.rev)}</td><td>${hDelta('rev',x.rev,o.rev)}</td>`}<td>${cash(x.k.rev)}</td><td>${hReach(x.rev,x.k.rev)}</td></tr>`}).join('')
- return pageHead('Hospitality','Khách sạn 360 · Dữ liệu mô phỏng đến 23/12/2026, ngày ở sau mốc này là số phòng đặt trước.',(mgr?btn('Giao KPI','hotelKpi','Pencil'):'')+btn('Xuất CSV','hotelCsv','Download'))+
+ const byHotel=hs.site<0?`<section class="card"><div class="pad"><h3>${kp?'KPI từng khách sạn':'Kết quả từng khách sạn'}${two?' · Kỳ này':''}</h3></div>${table(['Khách sạn','Công suất','ADR','RevPAR','Doanh thu phòng',...(kp?['KPI doanh thu','% KPI']:[]),old,'Thay đổi'],hGroup(ra,'i').map(([i,x])=>{const o=hotelSum(rb.filter(r=>r.i===i));return `<tr><td>${link(properties[i],'hotelSite:'+i)}</td>${cell(hPct(x.occ))+cell(hMoney(x.adr))+cell(hMoney(x.revpar))+cell(cash(x.rev))}${kp?`<td>${cash(x.k.rev)}</td><td>${hReach(x.rev,x.k.rev)}</td>`:''}<td>${cash(o.rev)}</td><td>${hDelta('rev',x.rev,o.rev)}</td></tr>`}).join(''))}</section>`:''
+ const sideBySide=two?`<section class="card"><div class="pad"><h3>So sánh hai kỳ${kp?' và KPI':''}</h3></div>${table(['Chỉ số','Kỳ này',...(kp?['KPI','% KPI']:[]),'Kỳ so sánh',...(kp?['KPI','% KPI']:[]),'Thay đổi'],hMetrics.map(([k,n,f])=>`<tr><td>${n}</td><td><b>${f(a[k])}</b></td>${kp?hKpiCells(k,a,f):''}<td><b>${f(b[k])}</b></td>${kp?hKpiCells(k,b,f):''}<td>${hDelta(k,a[k],b[k])}</td></tr>`).join(''))}</section>`:''
+ const months=(rows,name)=>hGroup(rows,'ym').map(([m,x])=>{const o=two?null:hotelSum(rb.filter(r=>r.ym===hLastYear(m+'-01').slice(0,7)));return `<tr>${two?`<td>${name}</td>`:''}<td>${hMonthName(m)}</td><td>${num(x.cap)}</td><td>${num(x.sold)}</td><td>${hPct(x.occ)}</td><td>${hMoney(x.adr)}</td><td>${hMoney(x.revpar)}</td><td><b>${cash(x.rev)}</b></td>${two?'':`<td>${cash(o.rev)}</td><td>${hDelta('rev',x.rev,o.rev)}</td>`}${kp?`<td>${cash(x.k.rev)}</td><td>${hReach(x.rev,x.k.rev)}</td>`:''}</tr>`}).join('')
+ return pageHead('Hospitality','Khách sạn 360 · Dữ liệu mô phỏng đến 23/12/2026, ngày ở sau mốc này là số phòng đặt trước.',btn('Xuất CSV','hotelCsv','Download'))+
  `<div class="col hotel"><div class="ht-bar"><div class="ht-wrap"><button type="button" class="ht-filter time ${two?'on':''}" id="htBtn" data-go="htOpen" aria-expanded="false" aria-label="Thời gian · ${hName(hs)}">${I('CalendarDays',17)}<span>${hName(hs)}</span>${I('ChevronDown',15)}</button><div id="htPop" hidden></div></div>
  <select id="htSite" class="ht-filter" aria-label="Cơ sở">${[[-1,'Tất cả cơ sở ('+properties.length+')'],...properties.map((p,i)=>[i,p])].map(([v,t])=>`<option value="${v}" ${v===hs.site?'selected':''}>${t}</option>`).join('')}</select>${link('Đặt lại','htReset','RotateCcw')}
  <div class="hdates"><b>${hSpan(A)}</b><br>${two?'So với':'Cùng kỳ'} ${hSpan(B)}</div></div>
  ${uneven?`<p class="hnote">Kỳ này có ${hDays(A)} ngày, kỳ so sánh có ${hDays(B)} ngày. Công suất, ADR và RevPAR là số bình quân nên so trực tiếp được. Doanh thu phòng bình quân mỗi ngày: <b>${cash(a.rev/hDays(A))}</b> so với <b>${cash(b.rev/hDays(B))}</b> ${hDelta('rev',a.rev/hDays(A),b.rev/hDays(B))}</p>`:''}
- <div class="statbox">${hMetrics.map(([k,n,f])=>`<div class="card stat"><span>${n}</span><b>${f(a[k])}</b><span class="hvs">${hDelta(k,a[k],b[k])} ${vs} (${f(b[k])})</span><div class="hkpi"><span>KPI ${f(a.k[k])}</span><strong class="${a[k]>=a.k[k]?'up':'down'}">${rate(a[k],a.k[k])}</strong></div><div class="ws-prog ${a[k]>=a.k[k]?'good':'warn'}"><i style="width:${Math.min(100,a[k]/a.k[k]*100)}%"></i></div></div>`).join('')}</div>
+ <div class="statbox">${hMetrics.map(([k,n,f])=>`<div class="card stat"><span>${n}</span><b>${f(a[k])}</b><span class="hvs">${hDelta(k,a[k],b[k])} ${vs} (${f(b[k])})</span>${k!=='rev'?'':kp?`<div class="hkpi"><span>KPI ${f(a.k[k])}</span><strong class="${a[k]>=a.k[k]?'up':'down'}">${rate(a[k],a.k[k])}</strong></div><div class="ws-prog ${a[k]>=a.k[k]?'good':'warn'}"><i style="width:${Math.min(100,a[k]/a.k[k]*100)}%"></i></div>`:'<div class="tiny">Không hiện KPI khi xem theo ngày</div>'}</div>`).join('')}</div>
  <div class="hc-pair">${hotelChart('rev',chart,'')}${hotelChart(hChart,chart,'hc2',hSeg('hotelChart',[['occ','Công suất'],['adr','ADR'],['revpar','RevPAR']],hChart))}</div>
- ${sideBySide}${byHotel}<section class="card"><div class="pad"><h3>Theo tháng</h3></div>${table([...(two?['Kỳ']:[]),'Tháng','Đêm phòng khả dụng','Đêm phòng bán','Công suất','ADR','RevPAR','Doanh thu phòng',...(two?[]:['Cùng kỳ','Thay đổi']),'KPI doanh thu','% KPI'],months(ra,'Kỳ này')+(two?months(rb,'Kỳ so sánh'):''))}</section>
- <p class="tiny">KPI minh họa, giao theo tháng cho từng khách sạn. Khoảng không tròn tháng lấy phần KPI doanh thu tương ứng số ngày.</p></div>`
+ ${sideBySide}${byHotel}<section class="card"><div class="pad"><h3>Theo tháng</h3></div>${table([...(two?['Kỳ']:[]),'Tháng','Đêm phòng khả dụng','Đêm phòng bán','Công suất','ADR','RevPAR','Doanh thu phòng',...(two?[]:['Cùng kỳ','Thay đổi']),...(kp?['KPI doanh thu','% KPI']:[])],months(ra,'Kỳ này')+(two?months(rb,'Kỳ so sánh'):''))}</section>
+ <p class="tiny">${kp?'KPI là số minh họa, giao doanh thu phòng theo tháng cho từng khách sạn.':'KPI giao theo tháng nên không hiện khi xem theo ngày hoặc khoảng ngày.'}</p></div>`
 }
 function hotelCsvRows(){
  const A=[hs.start,hs.end],B=hOld(),ra=hotelData(A),rb=hotelData(B),old=hs.two?'Kỳ so sánh':'Cùng kỳ',n=(k,v)=>k==='occ'?num(v*100,1)+'%':Math.round(v),names=hMetrics.map(x=>x[1].split(' · ')[0])
- const line=(name,x,o)=>[...name,...hMetrics.flatMap(([k])=>[n(k,x[k]),n(k,x.k[k]),rate(x[k],x.k[k]),...(o?[n(k,o[k]),hDiffText(k,x[k],o[k])]:[])])]
- const heads=(first,o)=>[...first,...names.flatMap(t=>[t,'KPI '+t,'% KPI '+t,...(o?[t+' '+old.toLowerCase(),'Thay đổi']:[])])]
+ const line=(name,x,o)=>[...name,...hMetrics.flatMap(([k])=>[n(k,x[k]),...(hKpiOn(k)?[n(k,x.k[k]),rate(x[k],x.k[k])]:[]),...(o?[n(k,o[k]),hDiffText(k,x[k],o[k])]:[])])]
+ const heads=(first,o)=>[...first,...names.flatMap((t,i)=>[t,...(hKpiOn(hMetrics[i][0])?['KPI '+t,'% KPI '+t]:[]),...(o?[t+' '+old.toLowerCase(),'Thay đổi']:[])])]
  const sites=hs.site<0?properties.map((_,i)=>i):[hs.site]
  return [['Hospitality · Khách sạn 360','Dữ liệu minh họa'],[hs.two?'Kỳ này':'Kỳ',hSpan(A),old,hSpan(B)],['Cơ sở',properties[hs.site]||'Tất cả cơ sở'],[],
  heads(['Khách sạn'],true),...sites.map(i=>line([properties[i]],hotelSum(ra.filter(r=>r.i===i)),hotelSum(rb.filter(r=>r.i===i)))),...(hs.site<0?[line(['Tất cả cơ sở'],hotelSum(ra),hotelSum(rb))]:[]),[],
  heads(['Kỳ','Tháng','Đêm phòng khả dụng','Đêm phòng bán']),...[[hs.two?'Kỳ này':'Kỳ này',ra],[old,rb]].flatMap(([t,rows])=>hGroup(rows,'ym').map(([m,x])=>line([t,hMonthName(m),x.cap,x.sold],x)))]
-}
-function hotelKpiForm(){
- const saved=hotelKpiRows()
- drawer('Giao KPI khách sạn',`<label class="field wide"><span>Tháng</span><input type="month" name="month" value="${hkMonth}" required></label>`+help('Nhập công suất và ADR. RevPAR và doanh thu phòng được tính theo.')+`<div class="wide hkform">${table(['Khách sạn','Công suất (%)','ADR (đ)','Doanh thu phòng'],properties.map((p,i)=>{const k=hotelKpi(i,hkMonth,saved);return `<tr><td>${p}</td><td><input type="number" name="occ${i}" min="1" max="100" step="0.1" value="${k.occ}" required aria-label="Công suất ${p}"></td><td><input type="number" name="adr${i}" min="1000" step="1000" value="${k.adr}" required aria-label="ADR ${p}"></td><td id="hk${i}"></td></tr>`}).join(''))}</div>`,'Lưu KPI',f=>{
-  const all=hotelKpiRows();properties.forEach((_,i)=>all[i+'|'+f.month]={occ:+f['occ'+i],adr:+f['adr'+i]})
-  localStorage.setItem(HKPI,JSON.stringify(all));done('Đã lưu KPI tháng '+hMonthName(f.month))
- })
- const box=$('.drawer'),m=box.querySelector('[name=month]')
- const calc=()=>properties.forEach((_,i)=>{$('#hk'+i).textContent=cash(Math.round(hotelCap[i]*+hEnd(hkMonth).slice(8)*box.querySelector('[name=occ'+i+']').value/100*box.querySelector('[name=adr'+i+']').value))})
- m.onchange=()=>{if(m.value){hkMonth=m.value;hotelKpiForm()}};box.addEventListener('input',e=>{if(e.target!==m)calc()});calc()
 }
 function sheAction(act,a){
  switch(act){
  case 'importPlan':importPlan();break
  case 'printDoc':window.print();break
  case 'hotelCsv':csv('Hospitality_'+hs.start+'_'+hs.end,hotelCsvRows());break
- case 'hotelKpi':if(mgr){hkMonth=hs.start.slice(0,7);hotelKpiForm()}break
  case 'hotelAlert':hs={...hStart(),site:+a,time:'day',two:true,start:hDate(0),end:hDate(0),b0:hDate(-1),b1:hDate(-1)};go('hotels');break
  case 'hotelChart':{hChart=a;const y=$('.main')?.scrollTop;render();if(y!=null)$('.main').scrollTop=y;break}
  case 'hotelSite':hs.site=+a;render();break
