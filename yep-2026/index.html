@@ -90,7 +90,7 @@ body{height:100vh;overflow:hidden;font-size:1.5rem;color:var(--tuyet);background
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{background:linear-gradient(#25B3F5,#7DD3FC);color:var(--dem);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 main{height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));gap:12px}
-#join,#wait,#done{justify-content:center;text-align:center;gap:16px}
+#join,#wait,#done,#end{justify-content:center;text-align:center;gap:16px}
 h1{font-size:44px;color:var(--do)}h2{font-size:32px;color:var(--dem)}
 .goat{width:min(330px,88vw);height:auto;margin:-24px auto -30px;flex:0 1 auto;min-height:0;object-fit:contain;animation:bob 1.5s ease-in-out infinite alternate}#wait .goat{animation-duration:.55s}@keyframes bob{from{transform:translateY(8px) rotate(3deg)}to{transform:translateY(-10px) rotate(-4deg)}}@media(prefers-reduced-motion:reduce){.goat{animation:none}}
 input{width:100%;font-size:20px;font-weight:700;padding:15px 18px;border:4px solid var(--dem);border-radius:16px;background:#fff;text-align:center;-webkit-user-select:text;user-select:text}
@@ -117,6 +117,7 @@ input:focus{outline:4px solid var(--vang)}
 <main id="play" hidden><div id="top"><span id="me"></span><span id="pct">0%</span></div><div id="bar"><div id="fill"></div></div>
 <button class="btn"><span class="e">❤️</span><span><span class="d">Thả tim</span><b>0</b></span></button><button class="btn"><span class="e">💪</span><span><span class="d">Quyết tâm</span><b>0</b></span></button><button class="btn"><span class="e">😆</span><span><span class="d">Haha</span><b>0</b></span></button><div style="height:4px"></div></main>
 <main id="done" hidden><img class="goat" data-art="goat" alt=""><h2>Dê đã lên tới đỉnh núi!</h2><p id="rank"></p><div class="mine" id="mine"></div><p>Chờ MC mở lượt mới nhé.</p></main>
+<main id="end" hidden><img class="goat" data-art="goat" alt="" style="margin:0 auto 8px"><h2>Lượt chơi này đã kết thúc</h2><p style="font-size:20px;font-weight:700">Quét mã QR mới trên màn hình lớn để vào lượt tiếp theo.</p><p id="en"></p></main>
 <div id="w2" role="status">Chỉ thả 2 icon cùng lúc thôi nhé. Nhả một ngón ra là đổi được ngay!</div>
 <div id="off" hidden>Mất mạng, đang nối lại. Cứ bấm tiếp, lượt của bạn vẫn được giữ.</div>
 </template>
@@ -2573,6 +2574,20 @@ const PAL = { // mỗi hàng bốn chặng
   rk: ['#193866', '#1B3A66', '#16305F', '#2C5796'], rk2: ['#46608F', '#4A6592', '#40598C', '#F2F8FF'],
 };
 const SLOPE = .144, TILT = Math.atan(SLOPE);
+function fitText(g, txt, max, s0, s1, font) { let s = s0; for (; s > s1; s -= 1) { g.font = font(s); if (g.measureText(txt).width <= max) break; } return s; }
+/* khung slogan, tâm ở 0,0: dùng chung cho màn LED và ảnh minh hoạ của admin */
+function sloganBox(g, a, b) { const G = g.createLinearGradient(0, -80, 0, 80); G.addColorStop(0, '#06277A'); G.addColorStop(1, '#010F42'); g.fillStyle = G; g.strokeStyle = '#F2B632'; g.lineWidth = 9; g.beginPath(); g.roundRect(-517, -79, 1034, 158, 40); g.fill(); g.stroke(); g.strokeStyle = '#FFE792'; g.lineWidth = 3; g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const TG = g.createLinearGradient(0, -60, 0, 40); TG.addColorStop(0, '#FFF0A0'); TG.addColorStop(1, '#F5B92E'); g.fillStyle = TG; const fn = s => `${s}px Paytone`; let s = fitText(g, a, 960, 62, 40, fn); g.font = fn(s); if (g.measureText(a).width > 960) { const w = a.split(' '); let m = 1, best = 1e9; for (let i = 1; i < w.length; i++) { const d = Math.abs(g.measureText(w.slice(0, i).join(' ')).width - g.measureText(w.slice(i).join(' ')).width); if (d < best) { best = d; m = i; } } const l = [w.slice(0, m).join(' '), w.slice(m).join(' ')]; s = Math.min(...l.map(x => fitText(g, x, 960, b ? 44 : 54, 18, fn))); g.font = fn(s); g.fillText(l[0], 0, b ? -44 : -28); g.fillText(l[1], 0, b ? 4 : 32); } else g.fillText(a, 0, b ? -16 : 2);
+    if (b) { const s2 = fitText(g, b, 940, 33, 16, x => `700 ${x}px BeViet`); g.font = `700 ${s2}px BeViet`; g.fillStyle = NC.cream; g.fillText(b, 0, 48); } }
+/* ảnh minh hoạ đỉnh núi trong phần cài đặt, chữ đổi theo lúc gõ */
+function peakPreview(a, b) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), P = {}, K = .5; c.width = 1672 * K; c.height = 941 * K; c.setAttribute('role', 'img'); let A = a, B = b;
+  const draw = () => { c.setAttribute('aria-label', `Minh hoạ màn đỉnh núi với slogan: ${A}. ${B}`); g.setTransform(K, 0, 0, K, 0, 0); g.fillStyle = '#8CCBF5'; g.fillRect(0, 0, 1672, 941); const im = (k, x, y, w) => P[k].complete && P[k].width && g.drawImage(P[k], x, y, ...(w || [P[k].width, P[k].height]));
+    im('plate', 0, 0, [1672, 941]); const q = g.createRadialGradient(745, 345, 150, 745, 345, 440); q.addColorStop(0, 'rgba(255,249,210,.95)'); q.addColorStop(1, 'rgba(255,236,150,0)'); g.fillStyle = q; g.fillRect(300, 0, 890, 560); im('pole', 983, 16); im('flag', 1087, 98); im('g_stand', 248, 72, [709, 663]);
+    g.fillStyle = '#35416E'; g.beginPath(); g.roundRect(315, 749, 1039, 162, 42); g.fill(); g.save(); g.translate(836, 830); sloganBox(g, A, B); g.restore(); };
+  for (const k of ['plate', 'pole', 'flag', 'g_stand']) { P[k] = new Image(); P[k].onload = draw; P[k].src = ART[k]; } Promise.all([document.fonts.load('40px Paytone', 'Đỉnh'), document.fonts.load('700 30px BeViet', 'Đỉnh')]).then(draw);
+  return { el: c, set(x, y) { if (x === A && y === B) return; A = x; B = y; draw(); } };
+}
 function createScene(cv, hooks = {}) {
   const g = cv.getContext('2d'); let W, H, F = 1, VW = 1778;
   let qual = 1, slow = 0, nfr = 0; const size = () => { const d = Math.min(devicePixelRatio || 1, 1.5) * qual; W = cv.width = innerWidth * d; H = cv.height = innerHeight * d; F = H / 1000; VW = W / F; }; size(); addEventListener('resize', size);
@@ -2648,7 +2663,6 @@ function createScene(cv, hooks = {}) {
   function lobby(t, dt) { cam = 0; const keep = sf; sf = 0; const a = g.createLinearGradient(0, 0, 0, 1000); a.addColorStop(0, '#22B1F4'); a.addColorStop(1, '#8ADCFF'); g.fillStyle = a; g.fillRect(0, 0, VW, 1000); for (let i = 0; i < 4; i++) { const sp = VW * 1.5, X = ((i * sp / 4 + i * i * 37 - t * 8) % sp + sp) % sp - VW * .25; pic('cloudA', X, [300, 620, 360, 660][i], 270 + 110 * (i % 2), i % 2); } peak(VW * .745, 1000, 620, 330, '#0A57B0', '#0A47A9', 1); for (const [b, h, w, c] of [[930, 160, 620, '#F9609F'], [970, 170, 750, '#0A47A9'], [1020, 150, 660, '#F9609F'], [1050, 170, 850, NC.navy]]) { g.fillStyle = c; g.strokeStyle = NC.gold; g.lineWidth = 3; for (let x = -w; x < VW + w; x += w) { g.beginPath(); g.ellipse(x + w / 2, b, w * .62, h, 0, Math.PI, 0); g.fill(); g.stroke(); } } const w = 400, h = w * 406 / 581; pic('flower', VW - w, 1002 - h, w); pic('flower', 0, 1002 - h, w, true); sf = keep; }
 
   /* ---- đỉnh vinh quang: toạ độ theo ảnh 1672 x 941 ---- */
-  function fitText(txt, max, s0, s1, font) { let s = s0; for (; s > s1; s -= 1) { g.font = font(s); if (g.measureText(txt).width <= max) break; } return s; }
   function summit(now, dt, t) {
     const e = (now - st.done) / 1000, K = Math.min(1000 / 941, VW / 1640), z = 1 + .07 * Math.exp(-e * .8); g.save(); g.translate(VW / 2 + (shake ? (Math.random() - .5) * shake : 0), 1000 + (shake ? (Math.random() - .5) * shake : 0)); g.scale(K * z, K * z); g.translate(-836, -941 + (st.calm ? 215 : 0)); const im = pics.plate;
     if (im.width) { const half = VW / 2 / K; const ex = half - 836 + 40; if (ex > 0) { g.save(); g.scale(-1, 1); g.drawImage(im, 0, 0, 230, 941, 0, 0, Math.max(ex, 230), 941); g.restore(); g.save(); g.translate(3344, 0); g.scale(-1, 1); const r = Math.max(ex, 270); g.drawImage(im, 1402, 0, 270, 941, 1672 - r, 0, r, 941); g.restore(); } if (K < 1.06 || st.calm) { g.save(); g.scale(1, -1); g.drawImage(im, 0, 0, 1672, 420, 0, -1, 1672, 420); g.restore(); } g.drawImage(im, 0, 0, 1672, 941); }
@@ -2662,9 +2676,7 @@ function createScene(cv, hooks = {}) {
     else { const b = e - T1; if (!st.stomp) { st.stomp = 1; shake = 24; hooks.land && hooks.land(); hooks.stomp && hooks.stomp(); for (let i = 0; i < 26; i++) dust.push({ x: (i % 2 ? 900 : 740) + (Math.random() - .5) * 120, y: i % 2 ? 585 : 650, vx: (Math.random() - .5) * 260, l: 1, r: 10 + Math.random() * 22, pk: 1 }); } const sq = Math.exp(-b * 7) * Math.cos(b * 22) * .05; g.save(); g.translate(620, 700); g.scale(1 + sq * .5, 1 - sq); g.translate(-620, -700); g.translate(248, 72); stand.draw(g, t, { head: -.05 * ss(.1, .9, b) + Math.sin(t * 1.3) * .018 }); g.restore(); } }
     for (let i = dust.length; i--;) { const d = dust[i]; d.l -= dt * 1.4; if (d.l <= 0) { dust.splice(i, 1); continue; } d.x += d.vx * dt; d.y -= 26 * dt; g.globalAlpha = d.l * .75; disc(d.x, d.y, d.r * (2 - d.l), '#FFF3D2'); } g.globalAlpha = 1;
     // khung slogan đè đúng vị trí trong ảnh
-    const B = Math.max(0, Math.min(1, (e - 1.1) / .4)), [a, b] = st.slogan; g.fillStyle = '#35416E'; g.beginPath(); g.roundRect(315, 749, 1039, 162, 42); g.fill(); if (st.calm) { g.restore(); shake = 0; return; } g.save(); g.translate(836, 830); const bs = B < 1 ? B * (1.9 - .9 * B) : 1; g.globalAlpha = Math.min(1, B * 2); g.scale(Math.max(.01, bs), Math.max(.01, bs)); const G = g.createLinearGradient(0, -80, 0, 80); G.addColorStop(0, '#06277A'); G.addColorStop(1, '#010F42'); g.fillStyle = G; g.strokeStyle = '#F2B632'; g.lineWidth = 9; g.beginPath(); g.roundRect(-517, -79, 1034, 158, 40); g.fill(); g.stroke(); g.strokeStyle = '#FFE792'; g.lineWidth = 3; g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle';
-    const TG = g.createLinearGradient(0, -60, 0, 40); TG.addColorStop(0, '#FFF0A0'); TG.addColorStop(1, '#F5B92E'); g.fillStyle = TG; const fn = s => `${s}px Paytone`; let s = fitText(a, 960, 62, 40, fn); g.font = fn(s); if (g.measureText(a).width > 960) { const w = a.split(' '); let m = 1, best = 1e9; for (let i = 1; i < w.length; i++) { const d = Math.abs(g.measureText(w.slice(0, i).join(' ')).width - g.measureText(w.slice(i).join(' ')).width); if (d < best) { best = d; m = i; } } const l = [w.slice(0, m).join(' '), w.slice(m).join(' ')]; s = Math.min(...l.map(x => fitText(x, 960, b ? 44 : 54, 18, fn))); g.font = fn(s); g.fillText(l[0], 0, b ? -44 : -28); g.fillText(l[1], 0, b ? 4 : 32); } else g.fillText(a, 0, b ? -16 : 2);
-    if (b) { const s2 = fitText(b, 940, 33, 16, x => `700 ${x}px BeViet`); g.font = `700 ${s2}px BeViet`; g.fillStyle = NC.cream; g.fillText(b, 0, 48); } g.restore(); g.restore(); shake = Math.max(0, shake - dt * 46);
+    const B = Math.max(0, Math.min(1, (e - 1.1) / .4)), [a, b] = st.slogan; g.fillStyle = '#35416E'; g.beginPath(); g.roundRect(315, 749, 1039, 162, 42); g.fill(); if (st.calm) { g.restore(); shake = 0; return; } g.save(); g.translate(836, 830); const bs = B < 1 ? B * (1.9 - .9 * B) : 1; g.globalAlpha = Math.min(1, B * 2); g.scale(Math.max(.01, bs), Math.max(.01, bs)); sloganBox(g, a, b); g.restore(); g.restore(); shake = Math.max(0, shake - dt * 46);
     if (e < .5) { g.fillStyle = `rgba(255,250,225,${1 - e / .5})`; g.fillRect(0, 0, VW, 1000); }
   }
 
@@ -2734,7 +2746,7 @@ const makeXlsx = sheets => zip([
 ]);
 </script>
 <script>/* ===== Tài khoản và code: máy chủ là Apps Script gắn với Google Sheets của chủ game ===== */
-const SRV_DEFAULT = '';
+const SRV_DEFAULT = '', VER = '620161';
 const SRV_OK = /^(https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec|http:\/\/localhost:\d+\/exec)$/;
 const srvPack = u => { const m = u.match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/); return m ? (m[1] ? m[1] + '~' : '') + m[2] : u; };
 const srvOpen = v => { v = String(v || ''); if (SRV_OK.test(v)) return v; const m = v.match(/^(?:([\w.-]+)~)?([\w-]{20,})$/); return m ? `https://script.google.com/${m[1] ? 'a/macros/' + m[1] : 'macros'}/s/${m[2]}/exec` : ''; };
@@ -2766,7 +2778,8 @@ function runGate(led) {
   const tk = gIn(f, 'Tài khoản', { required: true, autocapitalize: 'none', autocomplete: 'username', value: qs.get('tk') || store.get('everest_tk') || '' }), cd = gIn(f, 'Code', { required: true, autocapitalize: 'characters', autocomplete: 'off', spellcheck: false }), go = gEl('button', 'ch', 'Vào game'), er = gEl('p', 'er'); er.setAttribute('role', 'alert'); f.append(go, er); (tk.value ? cd : tk).focus();
   f.onsubmit = async e => { e.preventDefault(); go.disabled = true; go.textContent = 'Đang kiểm tra code...'; er.textContent = '';
     try { const r = await moCode(srv, tk.value, cd.value), same = old.lastTk === r.lic.tk; store.set('everest_tk', r.lic.tk);
-      const host = { ...(same ? old : { outbox: old.outbox || [] }), ...(r.cfg || {}), lic: r.lic, lastTk: r.lic.tk }; if (same && host.round && !/lobby|ready/.test(host.round.phase)) { delete host.round; }
+      const host = { ...(same ? old : { outbox: old.outbox || [] }), ...(r.cfg || {}), lic: r.lic, lastTk: r.lic.tk }; if (same && old.lastCode !== r.lic.code) { if (old.proom) host.oldRooms = [old.proom, ...(old.oldRooms || [])].slice(0, 6); host.proom = ''; host.players = {}; host.nextN = 1; } host.lastCode = r.lic.code;
+      if (same && host.round && !/lobby|ready/.test(host.round.phase)) { delete host.round; }
       if (!same || r.cfg) { try { localStorage.removeItem('everest_img'); } catch {} if (r.img) store.set('everest_img', r.img); }
       store.set('everest_host', JSON.stringify(host)); b.parentNode.remove(); led(); }
     catch (x) { er.textContent = x.message + '.'; go.disabled = false; go.textContent = 'Vào game'; } };
@@ -2823,6 +2836,7 @@ function phoneSocket(room, broker) {
   };
   c.on('connect', () => { s.readyState = 1; s.onopen && s.onopen(); });
   c.on('message', (t, b) => { let m; try { m = JSON.parse(b); } catch { return; }
+    if (m.end) { clearTimeout(retry); helloMsg = null; return out({ t: 'end' }); }
     if (t.includes('/to/')) {
       if (m.re) return hello();
       clearTimeout(retry); me = { n: m.n, a: m.a, name: m.name, raw: m.raw }; boot = m.boot; last = { no: m.no, phase: '' };
@@ -2841,8 +2855,10 @@ function phoneSocket(room, broker) {
 /* Phía màn hình lớn */
 function createHub(customBroker) {
   const CAP = 30, COUNTDOWN = 3600, boot = rnd(4), sum = a => a[0] + a[1] + a[2];
-  let S = { live: false, secret: rnd(10), admin: '', seq: 0, room: rnd(5), broker: 0, title: 'Year End Party', goal: 5000, slogan: [...SLOGAN0], theme: { ...THEME_DEFAULT }, board: false, lic: null, lastTk: '', outbox: [], sheetLast: '', nextN: 1, players: {}, round: null, history: [] };
+  let S = { live: false, secret: rnd(10), admin: '', seq: 0, room: rnd(5), broker: 0, title: 'Year End Party', goal: 5000, slogan: [...SLOGAN0], theme: { ...THEME_DEFAULT }, board: false, lic: null, lastTk: '', lastCode: '', proom: '', oldRooms: [], outbox: [], sheetLast: '', nextN: 1, players: {}, round: null, history: [] };
   try { S = Object.assign(S, JSON.parse(store.get('everest_host') || '{}')); } catch {}
+  /* proom: phòng của người chơi, đổi theo từng code nên code mới phải quét mã mới; room: phòng của admin, giữ nguyên */
+  if (!S.proom) S.proom = Object.keys(S.players).length ? S.room : rnd(5); if (S.lic) S.lastCode = S.lic.code;
   const newRound = () => ({ no: S.history.length + 1, phase: 'lobby', goAt: 0, startedAt: 0, endedAt: 0, target: 0, scores: {}, raw: {}, test: false, stage: '', reveal: [] });
   S.round = S.round || newRound(); if (S.round.phase === 'countdown') S.round.phase = 'ready';
   let dirty = true, owner = true, saveOk = true, totals = [0, 0, 0], bots = Object.keys(S.players).filter(k => S.players[k].bot), recent = [], rateLog = [], goTimer, client = null, up = false;
@@ -2858,7 +2874,7 @@ function createHub(customBroker) {
   const results = () => { const rk = ranking(), best = i => rk.reduce((m, p) => p.c[i] > (m ? m.c[i] : 0) ? p : m, null); return { win: [rk[0] || null, best(0), best(1), best(2)], people: rk.length, ms: S.round.endedAt - S.round.startedAt }; };
   const meta = () => { const r = S.round; return { t: 'meta', phase: r.phase, no: r.no, title: S.title, goal: S.goal, slogan: S.slogan, live: S.live, zoom, peek, board: S.board, theme: S.theme, imgId, stage: r.stage || '', reveal: r.reveal || [], hasAdmin: !!S.admin, target: r.target, goIn: Math.max(0, r.goAt - Date.now()), test: r.test, note, lic: S.lic && { ten: S.lic.ten, tk: S.lic.tk, code: '•••••' + S.lic.code.slice(-3), used: S.lic.used }, results: r.phase === 'finished' ? results() : null }; };
   const common = () => ({ boot, phase: S.round.phase, no: S.round.no, p: +progress().toFixed(3), fin: S.round.phase === 'finished' ? ranking().map(p => [p.n, ...p.c]) : undefined });
-  const pub = (t, m) => up && client.publish(TOPIC(S.room) + t, JSON.stringify(m));
+  const pub = (t, m) => up && client.publish(TOPIC(t.startsWith('/adm') ? S.room : S.proom) + t, JSON.stringify(m));
   let beat = 0; const shout = () => { beat = Date.now(); pub('/all', common()); };
   const welcome = id => pub('/to/' + id, { ...common(), n: S.players[id].n, name: S.players[id].name, a: S.players[id].a, raw: S.round.raw[id] || [0, 0, 0] });
   const announce = () => { dirty = true; emit(meta()); shout(); adminSoon(); };
@@ -2927,17 +2943,21 @@ function createHub(customBroker) {
       r.raw[id] = next; tap(id, d); }
   }
 
+  /* Code mới: cho người chơi cũ ra, đổi mã QR, về màn quét mã */
+  const subs2 = () => [TOPIC(S.proom) + '/up', TOPIC(S.room) + '/ctl', ...S.oldRooms.map(r => TOPIC(r) + '/up')];
+  function newGuests() { reset('lobby'); pub('/all', { end: 1 }); S.oldRooms = [S.proom, ...S.oldRooms].slice(0, 6); S.proom = rnd(5); S.players = {}; S.nextN = 1; phones.clear(); gone.clear(); buckets.clear(); wall = true; S.lastCode = S.lic.code; if (up) client.subscribe(subs2()); dirty = true; save(); link(); announce(); }
+
   /* Nối trạm trung chuyển */
   const hosted = /^https?:$/.test(location.protocol);
   const svg = u => { const q = qrcode(0, 'M'); q.addData(u); q.make(); return q.createSvgTag({ cellSize: 8, margin: 16, scalable: true }); };
-  const base = () => location.href.split(/[?#]/)[0] + '#' + S.room + '~' + (customBroker ? encodeURIComponent(customBroker) : S.broker);
-  function link() { const m = { t: 'link', up, hosted }; if (hosted) { m.url = base(); m.svg = svg(m.url); m.adminUrl = base() + '~' + S.secret; m.adminSvg = svg(m.adminUrl); } emit(m); }
+  const base = r => location.href.split(/[?#]/)[0] + '#' + r + '~' + (customBroker ? encodeURIComponent(customBroker) : S.broker);
+  function link() { const m = { t: 'link', up, hosted }; if (hosted) { m.url = base(S.proom); m.svg = svg(m.url); m.adminUrl = base(S.room) + '~' + S.secret; m.adminSvg = svg(m.adminUrl); } emit(m); }
   let fails = 0, linkedOnce = false;
   function connect() {
     const c = client = mqtt.connect(customBroker || BROKERS[S.broker] || BROKERS[0], { clientId: 'de' + rnd(8), reconnectPeriod: 0, connectTimeout: 9000, keepalive: 25, clean: true });
     let over = false; const dead = () => { if (over) return; over = true; up = false; c.end(true); if (!owner) return; fails++; if (!linkedOnce && fails % 2 === 0) S.broker = (S.broker + 1) % BROKERS.length; link(); setTimeout(connect, Math.min(5000, 800 * fails)); };
-    c.on('connect', () => c.subscribe([TOPIC(S.room) + '/up', TOPIC(S.room) + '/ctl'], e => { if (e) return dead(); up = true; fails = 0; linkedOnce = true; dirty = true; link(); shout(); }));
-    c.on('message', (t, b) => { if (b.length > (t.endsWith('/ctl') ? 40000 : 800)) return; let m; try { m = JSON.parse(b); } catch { return; } t.endsWith('/ctl') ? fromAdmin(m) : fromPhone(m); });
+    c.on('connect', () => c.subscribe(subs2(), e => { if (e) return dead(); up = true; fails = 0; linkedOnce = true; dirty = true; link(); shout(); }));
+    c.on('message', (t, b) => { if (b.length > (t.endsWith('/ctl') ? 40000 : 800)) return; let m; try { m = JSON.parse(b); } catch { return; } if (t.endsWith('/ctl')) return fromAdmin(m); if (t === TOPIC(S.proom) + '/up') return fromPhone(m); if (m && m.t !== 'bye' && /^[a-f0-9]{32}$/.test(m.id)) c.publish(t.replace(/\/up$/, '/to/' + m.id), '{"end":1}'); });
     c.on('close', dead); c.on('error', dead); c.on('offline', dead);
   }
   /* Mỗi máy chỉ một tab làm màn LED. Tab mới có thể đẩy tab cũ ra; tab cũ lưu rồi ngắt mạng. */
@@ -2963,7 +2983,7 @@ function createHub(customBroker) {
   const adminSoon = () => { if (Date.now() - adminSeen < 15000) adminState(); };
   function snapshot() {
     const on = new Set([...phones.keys(), ...bots]);
-    return { t: 'state', sheet: { left: S.outbox.length, last: S.sheetLast, err: sheetErr || cfgErr, busy: sending }, botsOn: bots.length > 0, busy: codeBusy, codes: S.lic.used ? { ds: codes && codes.map(c => [c.id, '•••••' + c.code.slice(-3), c.st, c.ten]), err: codesErr, busy: codesBusy } : null, admin: S.admin, meta: { ...meta(), results: undefined }, win: S.round.phase === 'finished' ? results().win.map(w => w && [w.name, w.total, ...w.c]) : null, p: progress(), total: sum(totals), online: online(),
+    return { t: 'state', ver: VER, sheet: { left: S.outbox.length, last: S.sheetLast, err: sheetErr || cfgErr, busy: sending }, botsOn: bots.length > 0, busy: codeBusy, codes: S.lic.used ? { ds: codes && codes.map(c => [c.id, '•••••' + c.code.slice(-3), c.st, c.ten]), err: codesErr, busy: codesBusy } : null, admin: S.admin, meta: { ...meta(), results: undefined }, win: S.round.phase === 'finished' ? results().win.map(w => w && [w.name, w.total, ...w.c]) : null, p: progress(), total: sum(totals), online: online(),
       list: Object.entries(S.players).filter(([id]) => on.has(id) || S.round.scores[id]).map(([id, p]) => [p.n, p.name, on.has(id) ? 1 : 0, ...(S.round.scores[id] || [0, 0, 0])]),
       history: S.history.map(h => [h.no, h.startedAt, h.rows.length, h.rows.reduce((a, r) => a + r[1] + r[2] + r[3], 0), h.test ? 1 : 0]) };
   }
@@ -2981,9 +3001,10 @@ function createHub(customBroker) {
 
   function command(m) {
     const ph = S.round.phase;
+    if (m.t === 'reload') { if (ph !== 'running' && ph !== 'countdown') { dirty = true; save(); location.reload(); } return; }
     if (m.t === 'codes') { if (S.lic.used) loadCodes(); return; }
     if (m.pick) { const x = (codes || []).find(c => c.id === m.pick); if (!x) return loadCodes(); m = { ...m, code: x.code, pick: undefined }; }
-    if (m.code) { if (codeBusy || !S.lic.used) return; const { code, ...rest } = m; newCode(code).then(ok => { if (!ok) loadCodes(); if (ok) { codes = null; codesErr = ''; command(rest); adminSoon(); } }); return; }
+    if (m.code) { if (codeBusy || !S.lic.used) return; newCode(m.code).then(ok => { if (!ok) return loadCodes(); codes = null; codesErr = ''; newGuests(); adminSoon(); }); return; }
     if (m.t === 'arrived') { if (ph === 'finished' && S.round.stage === 'summit') { clearTimeout(stageT); stageT = setTimeout(toTheme, 13000); } }
     else if (m.t === 'stage') { if (ph === 'finished' && ['summit', 'theme', 'rank'].includes(m.s)) { clearTimeout(stageT); S.round.stage = m.s; announce(); } }
     else if (m.t === 'reveal') { if (ph === 'finished') { clearTimeout(stageT); const r = S.round.reveal || []; S.round.stage = 'rank'; S.round.reveal = m.i === 'all' ? [0, 1, 2, 3] : m.i === 'none' ? [] : r.includes(m.i) ? r.filter(x => x !== m.i) : [0, 1, 2, 3].includes(m.i) ? [...r, m.i] : r; announce(); } }
@@ -3001,7 +3022,7 @@ function createHub(customBroker) {
     else if (m.t === 'start') begin(); else if (m.t === 'finish') finish(); else if (m.t === 'bots') addBots(); else if (m.t === 'export') saveXlsx(allRounds());
     else if (m.t === 'live') { S.live = true; announce(); }
     else if (m.t === 'newadmin') { S.secret = rnd(10); S.admin = ''; S.seq = 0; adminSeen = 0; announce(); link(); }
-    else if (m.t === 'wipe') { Object.assign(S, { history: [], players: {}, nextN: 1, room: rnd(5), secret: rnd(10), admin: '', seq: 0, live: false, round: newRound() }); dirty = true; save(); location.reload(); }
+    else if (m.t === 'wipe') { Object.assign(S, { history: [], players: {}, nextN: 1, room: rnd(5), proom: rnd(5), oldRooms: [], secret: rnd(10), admin: '', seq: 0, live: false, round: newRound() }); dirty = true; save(); location.reload(); }
     else if (m.t === 'config') { if (typeof m.title === 'string') S.title = m.title.trim().slice(0, 60) || S.title; if (m.goal > 0) S.goal = Math.min(1000000, Math.max(20, Math.round(m.goal))); announce(); }
     else if (m.t === 'rename') { const e = Object.entries(S.players).find(([, p]) => p.n === m.n), name = cleanName(m.name); if (e && name) { e[1].name = uniqueName(name, e[0]); dirty = wall = true; welcome(e[0]); adminSoon(); } }
   }
@@ -3043,7 +3064,8 @@ function remoteAdmin(room, broker, secret) {
 }
 </script>
 <script>/* Bảng điều khiển: dùng chung cho điện thoại admin và bảng dự phòng trên máy LED */
-const ADMIN_CSS = `.ad .cdw{border:3px solid #E5111F;border-radius:16px;padding:2px 14px 14px;margin:16px 0;background:#fff}.ad .cdw form input{flex:1;min-width:150px;width:auto;margin:0}
+const ADMIN_CSS = `.ad .slp{display:block;width:100%;height:auto;border-radius:14px;margin:8px 0 4px;border:3px solid var(--dem);box-sizing:border-box}
+.ad .cdw{border:3px solid #E5111F;border-radius:16px;padding:2px 14px 14px;margin:16px 0;background:#fff}.ad .cdw form input{flex:1;min-width:150px;width:auto;margin:0}
 .ad{padding:18px 16px 40px;max-width:560px;margin:auto}.ad h1{font-size:28px;color:var(--do)}.ad h2{font-size:20px;margin:26px 0 8px}
 .ad .st{font-weight:700;margin:4px 0 14px}.steps{display:flex;gap:6px;margin:14px 0}.steps span{flex:1;text-align:center;font-size:13px;font-weight:700;padding:8px 2px;border-radius:10px;background:#dfe8f7}.steps .on{background:var(--dem);color:#fff}
 .ad button{border:3px solid var(--dem);background:#fff;color:var(--dem);border-radius:14px;padding:12px 14px;font-weight:700;cursor:pointer}.ad button:disabled{opacity:.35}.ad .big{display:block;width:100%;font-family:Paytone;font-weight:400;font-size:26px;padding:22px;background:var(--do);border-color:var(--do);color:#fff}
@@ -3056,6 +3078,7 @@ function adminUI(root, api, close) {
   const btn = (x, f) => { const b = el('button', '', x); b.type = 'button'; b.onclick = f; return b; }, sure = (q, m) => () => confirm(q) && api.command(m);
   warn.hidden = true; big.disabled = true; meter.append(fill); const names = ['1. Quét mã', '2. Vào game', '3. Chạy', '4. Vinh danh'].map(x => { const s = el('span', '', x); steps.append(s); return s; });
   let s = null, ph = '', used = false;
+  const vrW = el('div', 'warn'), vrT = el('p'), vrB = btn('Tải lại màn LED', () => api.command({ t: 'reload' })), vrC = btn('Tải lại trang này', () => location.reload()), vrR = el('div', 'row'); vrR.append(vrB, vrC); vrW.append(vrT, vrR); vrW.hidden = true;
   /* hết lượt của code: chọn code còn lại (hoặc nhập tay) rồi chơi tiếp, vẫn giữ quyền admin */
   let want = null, cdKey = ''; const cdW = el('div', 'cdw'), cdL = el('div', 'aws'), cdE = el('p', 'hint'), cdF = el('form', 'row'), cdI = el('input'), cdB = el('button', '', 'Dùng code này'), cdN = el('p', 'hint'), cdR = el('div', 'row'); cdW.hidden = true; cdE.setAttribute('role', 'status');
   const use = o => { if (!want || (s && s.busy)) return; cdE.textContent = 'Đang kiểm tra code...'; cdL.querySelectorAll('button').forEach(b => b.disabled = true); cdKey = ''; api.command({ ...want, ...o }); };
@@ -3073,9 +3096,9 @@ function adminUI(root, api, close) {
   /* vinh danh */
   const aw = el('div', 'aws'), awB = AWARDS.map(([ic, ti], i) => { const b = btn('', () => api.command({ t: 'reveal', i })); aw.append(b); return b; }), awR = el('div', 'row'); awR.append(btn('Hiện cả 4', () => api.command({ t: 'reveal', i: 'all' })), btn('Ẩn hết', () => api.command({ t: 'reveal', i: 'none' })), btn('Quay lại chủ đề', () => api.command({ t: 'stage', s: 'theme' }))); const awW = el('div'); awW.append(el('h2', '', 'Chọn giải để hiện lên LED'), aw, awR);
   /* slogan trên đỉnh núi */
-  const slW = el('div'), sA = el('input'), sB = el('input'), sR = el('div', 'row'); let slT = 0; sA.maxLength = 70; sB.maxLength = 50; const pushS = () => { clearTimeout(slT); slT = setTimeout(() => { slT = 0; api.command({ t: 'slogan', v: [sA.value, sB.value] }); }, 600); }; sA.oninput = sB.oninput = pushS;
+  const slW = el('div'), sA = el('input'), sB = el('input'), sR = el('div', 'row'); let slT = 0; sA.maxLength = 70; sB.maxLength = 50; const pushS = () => { slShow(); clearTimeout(slT); slT = setTimeout(() => { slT = 0; api.command({ t: 'slogan', v: [sA.value, sB.value] }); }, 600); }; sA.oninput = sB.oninput = pushS; const slP = peakPreview(...SLOGAN0), slShow = () => slP.set(...cleanSlogan([sA.value, sB.value])); slP.el.className = 'slp';
   const L2 = (x, i) => { const l = el('label', '', x); l.append(i); return l; }; [SLOGAN0[0], ...SLOGANS].forEach((x, i) => { const b = btn(i ? x : 'Mặc định', () => { sA.value = x; pushS(); }); b.style.fontSize = '14px'; b.style.textAlign = 'left'; sR.append(b); }); const pkS = btn('Chiếu thử đỉnh núi lên LED', () => api.command({ t: 'peek', v: s.meta.peek === 'peak' ? '' : 'peak' })), pkR = el('div', 'row'); pkR.append(pkS);
-  slW.append(el('h2', '', 'Slogan trên đỉnh núi'), L2('Câu slogan (ngắn dưới 40 ký tự sẽ hiện to nhất)', sA), L2('Dòng nhỏ bên dưới (có thể để trống)', sB), el('p', 'hint', 'Gợi ý, chạm để dùng:'), sR, pkR);
+  slW.append(el('h2', '', 'Slogan trên đỉnh núi'), el('p', 'hint', 'Hình minh hoạ: lúc dê lên đỉnh, LED hiện như thế này.'), slP.el, L2('Câu slogan (ngắn dưới 40 ký tự sẽ hiện to nhất)', sA), L2('Dòng nhỏ bên dưới (có thể để trống)', sB), el('p', 'hint', 'Gợi ý, chạm để dùng:'), sR, pkR);
   /* chủ đề bữa tiệc */
   const thW = el('div'), tabs = el('div', 'tabs'), pv = el('div', 'pv'), panT = el('div'), panI = el('div'), msg = el('p', 'hint'); let cfg = null, localImg = api.image || '', timer, pvKey = '';
   const push = now => { drawPv(); clearTimeout(timer); timer = setTimeout(() => { timer = 0; api.command({ t: 'theme', v: cfg }); }, now ? 0 : 600); };
@@ -3092,13 +3115,14 @@ function adminUI(root, api, close) {
   function drawPv() { const k = JSON.stringify(cfg) + localImg.length; if (k === pvKey) return; pvKey = k; if (cfg.mode === 'image' && !localImg && s && s.meta.imgId) { pv.replaceChildren(el('p', 'st', 'Ảnh đã lưu trên màn LED. Bấm "Chiếu thử lên LED" để xem.')); return; } pv.replaceChildren(themeCard(cfg, localImg)); }
   function fill2() { tabB.forEach(b => b.classList.toggle('sel', b.dataset.k === cfg.mode)); panT.hidden = cfg.mode !== 'text'; panI.hidden = cfg.mode !== 'image'; ins.forEach(i => { if (document.activeElement !== i) i.value = cfg[i.k]; }); for (const o of [oBg, oAl, oFit]) o.bs.forEach(b => b.classList.toggle('sel', b.v === cfg[o.k])); sz.value = cfg.size; drawPv(); }
   const f = el('form'), iT = el('input'), iP = el('input'), goal = el('p', 'hint'); iT.maxLength = 60; iP.type = 'number'; iP.min = 20; iP.max = 1000000; const lab = (x, i) => { const l = el('label', '', x); l.append(i); return l; }, sv = el('button', '', 'Lưu'); const r2 = el('div', 'row'), bd = el('input'), bdL = el('label', '', 'Hiện bảng dẫn đầu trên LED khi dê đang chạy'); bd.type = 'checkbox'; bd.style.cssText = 'width:26px;height:26px;display:inline-block;vertical-align:middle;margin:0 10px 0 0'; bd.onchange = () => api.command({ t: 'board', v: bd.checked }); bdL.prepend(bd); r2.append(sv, bBots, btn('Xoá sạch dữ liệu', sure('Xoá hết tên và kết quả mọi lượt? Nhớ tải Excel trước. Mã QR và mã admin sẽ đổi.', { t: 'wipe' })));
-  const gq = btn('', () => api.command({ t: 'config', title: iT.value, goal: gq.v })); gq.style.marginTop = '8px';
-  f.append(lab('Tên sự kiện', iT), lab('Tổng số lượt thả để dê lên đỉnh (cả hội cộng lại)', iP), goal, gq, bdL, r2); f.onsubmit = e => { e.preventDefault(); document.activeElement.blur(); api.command({ t: 'config', title: iT.value, goal: +iP.value }); };
+  iT.oninput = iP.oninput = e => { e.target.sua = true; }; // đang sửa dở thì không bị ghi đè
+  const gq = btn('', () => { iT.sua = iP.sua = false; iP.value = gq.v; api.command({ t: 'config', title: iT.value, goal: gq.v }); }); gq.style.marginTop = '8px';
+  f.append(lab('Tên sự kiện', iT), lab('Tổng số lượt thả để dê lên đỉnh (cả hội cộng lại)', iP), goal, gq, bdL, r2); f.onsubmit = e => { e.preventDefault(); document.activeElement.blur(); iT.sua = iP.sua = false; api.command({ t: 'config', title: iT.value, goal: +iP.value }); };
   const shW = el('div'), shT = el('p', 'hint'), shG = btn('Gửi lại ngay', () => api.command({ t: 'sheetsend' })); shW.append(el('h2', '', 'Tài khoản và kết quả'), shT, shG);
   const tb = el('tbody'), tab = el('table'), th = el('thead'), tr = el('tr'); ['Tên', '❤️', '💪', '😆', 'Tổng'].forEach(x => tr.append(el('th', '', x))); th.append(tr); tab.append(th, tb); const hist = el('div'), hT = el('h2');
   tb.onclick = e => { const r = e.target.closest('tr'); if (!r || e.target.cellIndex !== 0) return; const v = prompt('Sửa tên', r.dataset.name); if (v) api.command({ t: 'rename', n: +r.dataset.n, name: v }); };
   if (close) { const c = btn('Đóng', close); c.style.float = 'right'; box.append(c); }
-  box.append(el('h1', '', 'Điều khiển'), stat, warn, steps, big, hint, meter, row, cdW, awW, slW, thW, hT, el('p', 'hint', 'Chạm vào tên để sửa.'), tab, el('h2', '', 'Các lượt trước'), hist, shW, el('h2', '', 'Cài đặt'), f, el('p', 'hint', 'Người ảo chỉ để chạy thử, tự biến mất khi sang lượt mới.')); root.append(st, box);
+  box.append(el('h1', '', 'Điều khiển'), stat, vrW, warn, steps, big, hint, meter, row, cdW, awW, slW, thW, hT, el('p', 'hint', 'Chạm vào tên để sửa.'), tab, el('h2', '', 'Các lượt trước'), hist, shW, el('h2', '', 'Cài đặt'), f, el('p', 'hint', 'Người ảo chỉ để chạy thử, tự biến mất khi sang lượt mới.')); root.append(st, box);
   meter.style.marginTop = '12px';
   api.on(m => {
     if (m.t === 'busy') { root.replaceChildren(st, box); box.replaceChildren(el('h1', '', 'Đã có admin khác'), el('p', 'st', 'Chỉ một máy được điều khiển. Muốn đổi, bấm phím S trên máy LED rồi chọn "Đổi admin".')); return; }
@@ -3106,12 +3130,13 @@ function adminUI(root, api, close) {
     if (m.t === 'silent') { warn.hidden = false; warn.textContent = 'Màn LED không trả lời. Kiểm tra tab game trên máy LED còn mở không. Nếu vừa bấm "Đổi admin" thì quét lại mã mới.'; big.disabled = true; return; }
     if (m.t !== 'state') return; s = m; ph = m.meta.phase; warn.hidden = true; let [i, x, c, h] = PH[ph]; if (ph === 'finished') [x, c, h] = FIN[m.meta.stage || 'summit'];
     awW.hidden = ph !== 'finished' || m.meta.stage === 'summit'; if (m.win) awB.forEach((b, k) => { const w = m.win[k], on = m.meta.stage === 'rank' && m.meta.reveal.includes(k), sm = el('small', '', w ? `${w[0]} · ${nf(w[1 + k])} ${AWARDS[k][2]}` : 'Chưa có ai'); b.replaceChildren(AWARDS[k][0] + ' ' + AWARDS[k][1] + (on ? ' · đang hiện' : ''), sm); b.classList.toggle('sel', on); });
-    thW.hidden = /countdown|running/.test(ph); if (!cfg || (!timer && JSON.stringify(cleanTheme(cfg)) !== JSON.stringify(m.meta.theme) && !thW.contains(document.activeElement))) { cfg = { ...m.meta.theme }; fill2(); } slW.hidden = thW.hidden; pkS.hidden = ph === 'finished'; pkS.textContent = m.meta.peek === 'peak' ? 'Tắt chiếu thử' : 'Chiếu thử đỉnh núi lên LED'; if (!slT && document.activeElement !== sA && document.activeElement !== sB) { sA.value = m.meta.slogan[0]; sB.value = m.meta.slogan[1]; } peek.textContent = m.meta.peek === 'theme' ? 'Tắt chiếu thử' : 'Chiếu thử lên LED'; peek.hidden = ph === 'finished'; bd.checked = m.meta.board;
+    thW.hidden = /countdown|running/.test(ph); if (!cfg || (!timer && JSON.stringify(cleanTheme(cfg)) !== JSON.stringify(m.meta.theme) && !thW.contains(document.activeElement))) { cfg = { ...m.meta.theme }; fill2(); } slW.hidden = thW.hidden; pkS.hidden = ph === 'finished'; pkS.textContent = m.meta.peek === 'peak' ? 'Tắt chiếu thử' : 'Chiếu thử đỉnh núi lên LED'; if (!slT && document.activeElement !== sA && document.activeElement !== sB) { sA.value = m.meta.slogan[0]; sB.value = m.meta.slogan[1]; slShow(); } peek.textContent = m.meta.peek === 'theme' ? 'Tắt chiếu thử' : 'Chiếu thử lên LED'; peek.hidden = ph === 'finished'; bd.checked = m.meta.board;
     names.forEach((e, j) => e.classList.toggle('on', j === i)); big.textContent = x; big.disabled = !c; hint.textContent = h; fill.style.width = m.p * 100 + '%';
     stat.textContent = `Lượt ${m.meta.no} · ${m.online} người đang vào · ${Math.floor(m.p * 100)}% · ${nf(m.total)} lượt thả`;
     bBack.hidden = ph === 'lobby' || ph === 'countdown'; bFin.hidden = ph !== 'running'; bZ.hidden = ph !== 'lobby'; bZ.textContent = m.meta.zoom ? 'Thu nhỏ mã QR' : 'Phóng to mã QR'; bBots.disabled = !/lobby|ready/.test(ph);
-    if (document.activeElement !== iT) iT.value = m.meta.title; if (document.activeElement !== iP) iP.value = m.meta.goal;
-    if (!m.codes) { if (!cdW.hidden) steps.scrollIntoView({ block: 'start', behavior: 'smooth' }); cdW.hidden = true; want = null; cdI.value = ''; } else if (!cdW.hidden) { const q = m.codes, k = JSON.stringify([q, m.busy]); if (k !== cdKey) { cdKey = k; cdN.textContent = q.ds ? (q.ds.length ? `Còn ${q.ds.length} code. Chạm để chơi, mỗi code một lượt.` : 'Tài khoản đã hết code. Liên hệ người cấp để lấy thêm, rồi bấm "Làm mới danh sách".') : q.busy ? 'Đang tải danh sách code...' : ''; if (q.err) cdN.textContent = q.err + '.';
+    if (!iT.sua && document.activeElement !== iT) iT.value = m.meta.title; if (!iP.sua && document.activeElement !== iP) iP.value = m.meta.goal;
+    const lech = m.ver !== VER; vrW.hidden = !lech; if (lech) { vrT.textContent = m.ver ? 'Màn LED và trang admin đang chạy hai phiên bản khác nhau. Bấm "Tải lại màn LED", rồi tải lại trang này.' : 'Màn LED đang chạy bản cũ. Ra máy LED bấm Cmd+Shift+R (Windows: Ctrl+F5). Điểm, người chơi và quyền admin vẫn giữ nguyên.'; vrB.hidden = !m.ver || /countdown|running/.test(ph); }
+    if (!m.meta.lic.used || m.botsOn) { if (!cdW.hidden) steps.scrollIntoView({ block: 'start', behavior: 'smooth' }); cdW.hidden = true; want = null; cdI.value = ''; } else if (!cdW.hidden) { const q = m.codes || { ds: null, err: 'Màn LED chưa gửi được danh sách code. Tải lại màn LED, hoặc nhập code ở ô dưới' }, k = JSON.stringify([q, m.busy]); if (k !== cdKey) { cdKey = k; cdN.textContent = q.ds ? (q.ds.length ? `Còn ${q.ds.length} code. Chọn xong, LED hiện mã QR mới và mọi người quét lại để vào.` : 'Tài khoản đã hết code. Liên hệ người cấp để lấy thêm, rồi bấm "Làm mới danh sách".') : q.busy ? 'Đang tải danh sách code...' : ''; if (q.err) cdN.textContent = q.err + '.';
       cdL.replaceChildren(...(q.ds || []).map(([id, c, st, ten]) => { const b = btn('Code ' + c, () => use({ pick: id })); b.append(el('small', '', st === 'Đã mở' ? 'Đã cài đặt trước' + (ten ? ': ' + ten : '') : 'Chưa dùng, giữ cài đặt hiện tại')); b.disabled = m.busy; return b; })); } cdB.disabled = m.busy; if (m.meta.note) cdE.textContent = m.meta.note; }
     const sh = m.sheet, li = m.meta.lic; used = li.used && !m.botsOn; shT.textContent = [`${li.ten} · code ${li.code} ${li.used ? 'đã chơi xong' : 'còn 1 lượt chơi'}.`, sh.last && `Kết quả đã lưu: ${sh.last}.`, sh.left && `Còn ${sh.left} kết quả chờ gửi, mạng ổn là tự gửi.`, sh.busy && 'Đang gửi...', sh.err && `Lỗi: ${sh.err}.`].filter(Boolean).join(' '); shT.style.color = sh.err ? '#C8102E' : ''; shG.hidden = !sh.left;
     if (m.meta.note) { warn.hidden = false; warn.textContent = m.meta.note; } if (m.busy) big.disabled = true; if (ph === 'ready' && m.botsOn) hint.textContent = 'Đang chạy thử với người ảo nên không trừ code. Muốn bỏ người ảo, bấm "Quay lại màn quét mã" sau khi chạy thử xong.';
@@ -3137,7 +3162,7 @@ function adminUI(root, api, close) {
   function onMeta(m) {
     const first = !seen, k = m.no + m.phase; meta = m; document.querySelectorAll('.ev').forEach(e => e.textContent = m.title); if (m.live && !m.setup && setup === 'auto') setup = false; view(); stage(m);
     $('ast').textContent = m.hasAdmin ? 'Đã có admin điều khiển. Mất điện thoại đó thì bấm "Đổi admin" rồi quét mã mới.' : 'Đang chờ admin quét mã...';
-    $('lic').textContent = m.lic ? `Tài khoản: ${m.lic.ten} · Code ${m.lic.code} ${m.lic.used ? '(đã chơi xong)' : '(còn 1 lượt chơi)'}` : ''; if (m.note) { say(m.note); clearTimeout(noteT); noteT = setTimeout(() => say(''), 9000); }
+    $('lic').textContent = m.lic ? `Tài khoản: ${m.lic.ten} · Code ${m.lic.code} ${m.lic.used ? '(đã chơi xong)' : '(còn 1 lượt chơi)'}` : ''; if (/^Code đúng/.test(m.note)) { clearTimeout(noteT); say(''); } else if (m.note) { say(m.note); clearTimeout(noteT); noteT = setTimeout(() => say(''), 9000); }
     if (k === seen) return; seen = k; const inScan = m.phase === 'lobby';
     $('scan').hidden = !inScan; $('game').hidden = inScan; scene.scan(inScan); $('rd').hidden = m.phase !== 'ready'; $('bot').hidden = m.phase === 'ready' || m.phase === 'finished'; $('count').hidden = true;
     scene.mode(m.phase === 'ready' ? 'ready' : 'run');
@@ -3205,14 +3230,14 @@ function adminUI(root, api, close) {
 const $=i=>document.getElementById(i);
 let mem={};const get=k=>{try{return localStorage[k]||mem[k]}catch{return mem[k]}},set=(k,v)=>{mem[k]=v;try{localStorage[k]=v}catch{}};
 let id=get('de_id');if(!/^[a-f0-9]{32}$/.test(id||'')){id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');set('de_id',id)}
-let ws,meta=null,raw=[0,0,0],sent='',no=0,renaming=false,wait=600,cdt;
+let ended=false,ws,meta=null,raw=[0,0,0],sent='',no=0,renaming=false,wait=600,cdt;
 const send=m=>ws&&ws.readyState==1&&(ws.send(JSON.stringify(m)),true);
-const show=v=>{for(const x of ['pick','join','wait','play','done'])$(x).hidden=x!=v};
+const show=v=>{for(const x of ['pick','join','wait','play','done','end'])$(x).hidden=x!=v};
 const myA=()=>{const v=get('de_a');return v==null||v===''?-1:+v};const hello=o=>send({t:'hello',id,name:get('de_name')||'',a:myA(),...o});
-function connect(){clearTimeout(cdt);ws=phoneSocket(ROOM,BROKER);
+function connect(){clearTimeout(cdt);if(ended)return;ws=phoneSocket(ROOM,BROKER);
   ws.onopen=()=>{wait=600;$('off').hidden=true;sent='';hello()};
-  ws.onclose=()=>{$('off').hidden=false;cdt=setTimeout(connect,wait+Math.random()*500);wait=Math.min(4000,wait*1.6)};
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t=='needname')show('pick');if(m.t=='waiting'&&!meta){show('wait');$('wt').textContent='Đang vào đoàn...';$('ws').textContent='Chờ quá 10 giây thì báo MC giúp nhé.';$('re').hidden=true}if(m.t=='p')prog(m.p);if(m.t=='meta')onMeta(m)}}
+  ws.onclose=()=>{if(ended)return;$('off').hidden=false;cdt=setTimeout(connect,wait+Math.random()*500);wait=Math.min(4000,wait*1.6)};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(ended)return;if(m.t=='end'){ended=true;meta=null;$('off').hidden=true;$('en').textContent=get('de_name')?`Tên ${get('de_name')} và con giáp của bạn vẫn được nhớ, quét xong là vào luôn.`:'';show('end');buzz([60,60,60]);ws.close();return}if(m.t=='needname')show('pick');if(m.t=='waiting'&&!meta){show('wait');$('wt').textContent='Đang vào đoàn...';$('ws').textContent='Chờ quá 10 giây thì báo MC giúp nhé.';$('re').hidden=true}if(m.t=='p')prog(m.p);if(m.t=='meta')onMeta(m)}}
 const prog=p=>{$('fill').style.width=p*100+'%';$('pct').textContent=Math.floor(p*100)+'%'};
 function counts(a){document.querySelectorAll('.btn b').forEach((b,i)=>b.textContent=nf(a[i]))}
 function onMeta(m){meta=m;if(m.name)set('de_name',m.name);
