@@ -2892,6 +2892,9 @@ function createHub(customBroker) {
   setInterval(saveCfg, 4000);
   async function newCode(code) { codeBusy = true; tell('Đang kiểm tra code...', 40000); try { const r = await moCode(S.lic.srv, S.lic.tk, code); S.lic = r.lic; if (r.cfg) { applyCfg(r.cfg); if (r.img && okImage(r.img)) { image = r.img; imgId = imgSaved = rnd(3); store.set('everest_img', image); } cfgSaved = JSON.stringify(cfgNow()); } else { cfgSaved = ''; imgSaved = ''; } dirty = true; save(); tell('Code đúng, còn 1 lượt chơi', 4000); return true; } catch (e) { tell(e.message); return false; } finally { codeBusy = false; } }
   const applyCfg = c => { if (typeof c.title === 'string') S.title = c.title.slice(0, 60); if (c.goal > 0) S.goal = Math.min(1000000, Math.max(20, Math.round(c.goal))); if (Array.isArray(c.slogan)) S.slogan = cleanSlogan(c.slogan); if (c.theme) S.theme = cleanTheme(c.theme); S.board = !!c.board; };
+  /* danh sách code còn dùng được: admin chỉ thấy 3 ký tự cuối, vì tin nhắn đi qua trạm trung chuyển công cộng */
+  let codes = null, codesErr = '', codesBusy = false;
+  async function loadCodes() { if (codesBusy) return; codesBusy = true; codesErr = ''; adminSoon(); try { codes = (await mayChu(S.lic.srv, { a: 'ds', ...ids() })).ds.map(x => ({ id: rnd(4), code: x[0], st: x[1], ten: x[2] })); } catch (e) { codes = null; codesErr = /Yêu cầu không đúng/.test(e.message) ? 'Máy chủ chưa cập nhật nên chưa hiện được danh sách. Bạn vẫn nhập code bằng tay được' : e.message; } codesBusy = false; adminSoon(); }
   async function begin() { if (S.round.phase !== 'ready' || codeBusy) return; if (bots.length) return start(); if (S.lic.used) return tell('Code này đã chơi xong. Hãy nhập code mới');
     codeBusy = true; tell('Đang kiểm tra code...', 15000);
     try { await mayChu(S.lic.srv, { a: 'batdau', ...ids() }, 9000); note = ''; } catch (e) { if (e instanceof TuChoi) { codeBusy = false; return tell(e.message); } note = ''; /* mạng tới máy chủ lỗi: vẫn cho chơi, kết quả gửi sau */ }
@@ -2960,7 +2963,7 @@ function createHub(customBroker) {
   const adminSoon = () => { if (Date.now() - adminSeen < 15000) adminState(); };
   function snapshot() {
     const on = new Set([...phones.keys(), ...bots]);
-    return { t: 'state', sheet: { left: S.outbox.length, last: S.sheetLast, err: sheetErr || cfgErr, busy: sending }, botsOn: bots.length > 0, busy: codeBusy, admin: S.admin, meta: { ...meta(), results: undefined }, win: S.round.phase === 'finished' ? results().win.map(w => w && [w.name, w.total, ...w.c]) : null, p: progress(), total: sum(totals), online: online(),
+    return { t: 'state', sheet: { left: S.outbox.length, last: S.sheetLast, err: sheetErr || cfgErr, busy: sending }, botsOn: bots.length > 0, busy: codeBusy, codes: S.lic.used ? { ds: codes && codes.map(c => [c.id, '•••••' + c.code.slice(-3), c.st, c.ten]), err: codesErr, busy: codesBusy } : null, admin: S.admin, meta: { ...meta(), results: undefined }, win: S.round.phase === 'finished' ? results().win.map(w => w && [w.name, w.total, ...w.c]) : null, p: progress(), total: sum(totals), online: online(),
       list: Object.entries(S.players).filter(([id]) => on.has(id) || S.round.scores[id]).map(([id, p]) => [p.n, p.name, on.has(id) ? 1 : 0, ...(S.round.scores[id] || [0, 0, 0])]),
       history: S.history.map(h => [h.no, h.startedAt, h.rows.length, h.rows.reduce((a, r) => a + r[1] + r[2] + r[3], 0), h.test ? 1 : 0]) };
   }
@@ -2978,7 +2981,9 @@ function createHub(customBroker) {
 
   function command(m) {
     const ph = S.round.phase;
-    if (m.code) { if (codeBusy || !S.lic.used) return; const { code, ...rest } = m; newCode(code).then(ok => { if (ok) { command(rest); adminSoon(); } }); return; }
+    if (m.t === 'codes') { if (S.lic.used) loadCodes(); return; }
+    if (m.pick) { const x = (codes || []).find(c => c.id === m.pick); if (!x) return loadCodes(); m = { ...m, code: x.code, pick: undefined }; }
+    if (m.code) { if (codeBusy || !S.lic.used) return; const { code, ...rest } = m; newCode(code).then(ok => { if (!ok) loadCodes(); if (ok) { codes = null; codesErr = ''; command(rest); adminSoon(); } }); return; }
     if (m.t === 'arrived') { if (ph === 'finished' && S.round.stage === 'summit') { clearTimeout(stageT); stageT = setTimeout(toTheme, 13000); } }
     else if (m.t === 'stage') { if (ph === 'finished' && ['summit', 'theme', 'rank'].includes(m.s)) { clearTimeout(stageT); S.round.stage = m.s; announce(); } }
     else if (m.t === 'reveal') { if (ph === 'finished') { clearTimeout(stageT); const r = S.round.reveal || []; S.round.stage = 'rank'; S.round.reveal = m.i === 'all' ? [0, 1, 2, 3] : m.i === 'none' ? [] : r.includes(m.i) ? r.filter(x => x !== m.i) : [0, 1, 2, 3].includes(m.i) ? [...r, m.i] : r; announce(); } }
@@ -3038,7 +3043,8 @@ function remoteAdmin(room, broker, secret) {
 }
 </script>
 <script>/* Bảng điều khiển: dùng chung cho điện thoại admin và bảng dự phòng trên máy LED */
-const ADMIN_CSS = `.ad{padding:18px 16px 40px;max-width:560px;margin:auto}.ad h1{font-size:28px;color:var(--do)}.ad h2{font-size:20px;margin:26px 0 8px}
+const ADMIN_CSS = `.ad .cdw{border:3px solid #E5111F;border-radius:16px;padding:2px 14px 14px;margin:16px 0;background:#fff}.ad .cdw form input{flex:1;min-width:150px;width:auto;margin:0}
+.ad{padding:18px 16px 40px;max-width:560px;margin:auto}.ad h1{font-size:28px;color:var(--do)}.ad h2{font-size:20px;margin:26px 0 8px}
 .ad .st{font-weight:700;margin:4px 0 14px}.steps{display:flex;gap:6px;margin:14px 0}.steps span{flex:1;text-align:center;font-size:13px;font-weight:700;padding:8px 2px;border-radius:10px;background:#dfe8f7}.steps .on{background:var(--dem);color:#fff}
 .ad button{border:3px solid var(--dem);background:#fff;color:var(--dem);border-radius:14px;padding:12px 14px;font-weight:700;cursor:pointer}.ad button:disabled{opacity:.35}.ad .big{display:block;width:100%;font-family:Paytone;font-weight:400;font-size:26px;padding:22px;background:var(--do);border-color:var(--do);color:#fff}
 .ad .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ad .hint{font-size:14px;margin-top:8px}.ad label{display:block;font-weight:700;font-size:14px;margin-top:10px}.ad input{display:block;width:100%;border:3px solid var(--dem);border-radius:12px;padding:10px;font-size:16px;margin-top:4px;background:#fff}
@@ -3050,8 +3056,12 @@ function adminUI(root, api, close) {
   const btn = (x, f) => { const b = el('button', '', x); b.type = 'button'; b.onclick = f; return b; }, sure = (q, m) => () => confirm(q) && api.command(m);
   warn.hidden = true; big.disabled = true; meter.append(fill); const names = ['1. Quét mã', '2. Vào game', '3. Chạy', '4. Vinh danh'].map(x => { const s = el('span', '', x); steps.append(s); return s; });
   let s = null, ph = '', used = false;
-  /* hết lượt của code thì hỏi code mới rồi mới gửi lệnh */
-  const go = c => { if (used && /^(again|scan|start)$/.test(c.t) && ph !== 'running' && !(c.t === 'scan' && ph === 'ready')) { const v = prompt('Code này đã chơi xong. Nhập code mới để chơi lượt nữa:'); if (!v) return false; c = { ...c, code: v }; } api.command(c); return true; };
+  /* hết lượt của code: chọn code còn lại (hoặc nhập tay) rồi chơi tiếp, vẫn giữ quyền admin */
+  let want = null, cdKey = ''; const cdW = el('div', 'cdw'), cdL = el('div', 'aws'), cdE = el('p', 'hint'), cdF = el('form', 'row'), cdI = el('input'), cdB = el('button', '', 'Dùng code này'), cdN = el('p', 'hint'), cdR = el('div', 'row'); cdW.hidden = true; cdE.setAttribute('role', 'status');
+  const use = o => { if (!want || (s && s.busy)) return; cdE.textContent = 'Đang kiểm tra code...'; cdL.querySelectorAll('button').forEach(b => b.disabled = true); cdKey = ''; api.command({ ...want, ...o }); };
+  cdI.placeholder = 'Nhập code khác'; cdI.setAttribute('aria-label', 'Nhập code khác'); cdI.autocapitalize = 'characters'; cdI.autocomplete = 'off'; cdF.onsubmit = e => { e.preventDefault(); if (cdI.value.trim()) use({ code: cdI.value.trim() }); }; cdF.append(cdI, cdB);
+  cdR.append(btn('Làm mới danh sách', () => { cdE.textContent = ''; api.command({ t: 'codes' }); }), btn('Đóng', () => { cdW.hidden = true; want = null; })); cdW.append(el('h2', '', 'Chọn code cho lượt mới'), cdN, cdL, cdE, cdF, cdR);
+  const go = c => { if (used && /^(again|scan|start)$/.test(c.t) && ph !== 'running' && !(c.t === 'scan' && ph === 'ready')) { want = c; cdW.hidden = false; cdE.textContent = ''; api.command({ t: 'codes' }); cdW.scrollIntoView({ block: 'start', behavior: 'smooth' }); return false; } api.command(c); return true; };
   const PH = {
     lobby: [0, 'Vào game', { t: 'enter' }, 'Màn LED đang hiện mã QR và tên mọi người. Bấm để đóng mã và sang màn game.'],
     ready: [1, 'Bắt đầu chạy', { t: 'start' }, 'Dê đang đứng ở chân dốc. Bấm là đếm ngược 3-2-1.'],
@@ -3088,7 +3098,7 @@ function adminUI(root, api, close) {
   const tb = el('tbody'), tab = el('table'), th = el('thead'), tr = el('tr'); ['Tên', '❤️', '💪', '😆', 'Tổng'].forEach(x => tr.append(el('th', '', x))); th.append(tr); tab.append(th, tb); const hist = el('div'), hT = el('h2');
   tb.onclick = e => { const r = e.target.closest('tr'); if (!r || e.target.cellIndex !== 0) return; const v = prompt('Sửa tên', r.dataset.name); if (v) api.command({ t: 'rename', n: +r.dataset.n, name: v }); };
   if (close) { const c = btn('Đóng', close); c.style.float = 'right'; box.append(c); }
-  box.append(el('h1', '', 'Điều khiển'), stat, warn, steps, big, hint, meter, row, awW, slW, thW, hT, el('p', 'hint', 'Chạm vào tên để sửa.'), tab, el('h2', '', 'Các lượt trước'), hist, shW, el('h2', '', 'Cài đặt'), f, el('p', 'hint', 'Người ảo chỉ để chạy thử, tự biến mất khi sang lượt mới.')); root.append(st, box);
+  box.append(el('h1', '', 'Điều khiển'), stat, warn, steps, big, hint, meter, row, cdW, awW, slW, thW, hT, el('p', 'hint', 'Chạm vào tên để sửa.'), tab, el('h2', '', 'Các lượt trước'), hist, shW, el('h2', '', 'Cài đặt'), f, el('p', 'hint', 'Người ảo chỉ để chạy thử, tự biến mất khi sang lượt mới.')); root.append(st, box);
   meter.style.marginTop = '12px';
   api.on(m => {
     if (m.t === 'busy') { root.replaceChildren(st, box); box.replaceChildren(el('h1', '', 'Đã có admin khác'), el('p', 'st', 'Chỉ một máy được điều khiển. Muốn đổi, bấm phím S trên máy LED rồi chọn "Đổi admin".')); return; }
@@ -3101,6 +3111,8 @@ function adminUI(root, api, close) {
     stat.textContent = `Lượt ${m.meta.no} · ${m.online} người đang vào · ${Math.floor(m.p * 100)}% · ${nf(m.total)} lượt thả`;
     bBack.hidden = ph === 'lobby' || ph === 'countdown'; bFin.hidden = ph !== 'running'; bZ.hidden = ph !== 'lobby'; bZ.textContent = m.meta.zoom ? 'Thu nhỏ mã QR' : 'Phóng to mã QR'; bBots.disabled = !/lobby|ready/.test(ph);
     if (document.activeElement !== iT) iT.value = m.meta.title; if (document.activeElement !== iP) iP.value = m.meta.goal;
+    if (!m.codes) { if (!cdW.hidden) steps.scrollIntoView({ block: 'start', behavior: 'smooth' }); cdW.hidden = true; want = null; cdI.value = ''; } else if (!cdW.hidden) { const q = m.codes, k = JSON.stringify([q, m.busy]); if (k !== cdKey) { cdKey = k; cdN.textContent = q.ds ? (q.ds.length ? `Còn ${q.ds.length} code. Chạm để chơi, mỗi code một lượt.` : 'Tài khoản đã hết code. Liên hệ người cấp để lấy thêm, rồi bấm "Làm mới danh sách".') : q.busy ? 'Đang tải danh sách code...' : ''; if (q.err) cdN.textContent = q.err + '.';
+      cdL.replaceChildren(...(q.ds || []).map(([id, c, st, ten]) => { const b = btn('Code ' + c, () => use({ pick: id })); b.append(el('small', '', st === 'Đã mở' ? 'Đã cài đặt trước' + (ten ? ': ' + ten : '') : 'Chưa dùng, giữ cài đặt hiện tại')); b.disabled = m.busy; return b; })); } cdB.disabled = m.busy; if (m.meta.note) cdE.textContent = m.meta.note; }
     const sh = m.sheet, li = m.meta.lic; used = li.used && !m.botsOn; shT.textContent = [`${li.ten} · code ${li.code} ${li.used ? 'đã chơi xong' : 'còn 1 lượt chơi'}.`, sh.last && `Kết quả đã lưu: ${sh.last}.`, sh.left && `Còn ${sh.left} kết quả chờ gửi, mạng ổn là tự gửi.`, sh.busy && 'Đang gửi...', sh.err && `Lỗi: ${sh.err}.`].filter(Boolean).join(' '); shT.style.color = sh.err ? '#C8102E' : ''; shG.hidden = !sh.left;
     if (m.meta.note) { warn.hidden = false; warn.textContent = m.meta.note; } if (m.busy) big.disabled = true; if (ph === 'ready' && m.botsOn) hint.textContent = 'Đang chạy thử với người ảo nên không trừ code. Muốn bỏ người ảo, bấm "Quay lại màn quét mã" sau khi chạy thử xong.';
     const each = Math.ceil(m.meta.goal / Math.max(1, m.online)); goal.textContent = m.online ? `Với ${m.online} người đang vào: mỗi người khoảng ${nf(each)} lượt, mất chừng ${nf(Math.max(1, Math.round(each / 5)))} giây nếu bấm 5 lượt/giây.` : 'Gợi ý: số người x 200 thì dê chạy khoảng 40 giây.'; gq.hidden = !m.online; gq.textContent = `Dùng ${nf(Math.max(100, m.online * 200))} lượt (chạy khoảng 40 giây)`; gq.v = Math.max(100, m.online * 200); iP.disabled = gq.disabled = /countdown|running/.test(ph);
